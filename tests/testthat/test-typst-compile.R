@@ -467,3 +467,27 @@ test_that("a long mark takes its room in the column on every page, so a repeat i
   expect_identical(time_x, rep(time_x[[1]], 3))
   expect_identical(first_row_line(pages[[2]]), c("S01", "(continued", "from", "the", "page", "before)", "t8", "r008"))
 })
+
+# The setup of a page 12cm high whose text is hyphenated.
+hyphenating_page <- function(width) {
+  c(sprintf("#set page(width: %scm, height: 12cm, margin: 0.8cm)", width), "#set text(lang: \"en\", hyphenate: true)")
+}
+
+test_that("a topic value is not hyphenated, so a document that hyphenates is refused or laid out the same", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    Treatment = rep("Pharmacokinetically equivalent", 3),
+    note = "a note long enough to take all the width that its table can give it",
+    id = sprintf("r%03d", 1:3)
+  )
+  attr(d, "tabtibble_topic_continued") <- ""
+  # Hyphenated, the long word would fit its column; a topic cell keeps it
+  # whole, and the table is refused as in a document that does not hyphenate.
+  compiled <- compile_typst(typst_table_document(d, "Treatment", page = hyphenating_page(7)))
+  expect_false(compiled$status == 0L)
+  expect_match(compiled$output[[1]], "tabtibble: the topic column \"Treatment\" is narrower than its longest word")
+  # With room for the word the value breaks between its words only.
+  pages <- compile_typst_table(d, "Treatment", page = hyphenating_page(10))
+  expect_topic_column_words(pages, d, "Treatment", continued = "")
+  expect_true(all(c("Pharmacokinetically", "equivalent") %in% pages[[1]]$text))
+})

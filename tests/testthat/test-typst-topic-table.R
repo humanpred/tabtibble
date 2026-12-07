@@ -48,11 +48,13 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "  body",
       "}",
       "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
+      "  set text(hyphenate: false)",
       "  tabtibble-topic-fits(level, body)",
       "  tabtibble-topic-mark(level)",
       "  body",
       "})",
       "#let tabtibble-topic-more(level, body) = block(breakable: false, {",
+      "  set text(hyphenate: false)",
       "  context if tabtibble-topic-moved(level) {",
       "    place(top + left, pdf.artifact(body + tabtibble-topic-continued))",
       "    tabtibble-topic-fits(level, body + tabtibble-topic-continued)",
@@ -343,7 +345,8 @@ test_that("render_typst_table marks the repeated heading line and the repeated c
   # keeps its functions.
   attr(d, "tabtibble_topic_continued") <- ""
   none <- capture.output(render_typst_table(d, topic_cols = c("Part", "Subject")))
-  expect_identical(none[1 + seq_len(22)], .typst_topic_column_defs("", "Subject", "([S1],)")[seq_len(22)])
+  defs_none <- .typst_topic_column_defs("", "Subject", "([S1],)")
+  expect_identical(none[1 + seq_along(defs_none)], defs_none)
   expect_false(any(grepl("tabtibble-topic-line", none, fixed = TRUE)))
   expect_identical(
     table_source(none)[c(5, 8)],

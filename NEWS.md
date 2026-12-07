@@ -30,12 +30,15 @@
   Subject: S001 (continued)". The first one of a group has no mark, and a
   repeated heading line has it once, at its end. The
   `tabtibble_topic_continued` attribute of a table gives another mark, or
-  `""` for none. A topic column is as wide as its marked values need on
-  every page, so a repeat does not wrap where the value it repeats did not.
-* A topic value shown in a column is kept in one piece on one page, and
-  every row of its group keeps the room it takes: where Typst has to narrow
-  a topic column and the values wrap, the rows are as tall as the wrapped
-  value. A table whose topic value is taller than a page has room for, or
+  `""` for none. Every row that could show a repeat keeps the room its
+  marked value takes, on every page: a topic column is as wide as its
+  marked values need, and a page with a repeat is laid out like one
+  without.
+* A topic value shown in a column is kept in one piece on one page and is
+  not hyphenated. Where Typst has to narrow a topic column, its marked
+  values wrap between words and the rows are as tall as the wrapped marked
+  value (topic columns in the heading line, or no mark, bring the rows back
+  to one line). A table whose topic value is taller than a page has room for, or
   whose topic column is narrower than the longest word of its values or of
   the mark, is refused with a Typst compile error that says what to do
   (more width, shorter values, or topic columns in the heading line),

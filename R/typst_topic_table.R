@@ -101,7 +101,9 @@
 # * a topic column narrower than the longest word of its values or of the
 #   mark, as Typst lets a word that does not fit its column run over the
 #   next one (`tabtibble-topic-head`, in the column's header cell, checks
-#   the words; a word is what stands between spaces).
+#   the words; a word is what stands between spaces, and a topic cell does
+#   not hyphenate, whatever the document does, so that a word is one piece
+#   in every document).
 #
 # The repeated value is a PDF artifact, like a repeated table header: a
 # screen reader reads each value once, in its group's first row.
@@ -159,11 +161,13 @@
     "  body",
     "}",
     "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
+    "  set text(hyphenate: false)",
     "  tabtibble-topic-fits(level, body)",
     "  tabtibble-topic-mark(level)",
     "  body",
     "})",
     "#let tabtibble-topic-more(level, body) = block(breakable: false, {",
+    "  set text(hyphenate: false)",
     "  context if tabtibble-topic-moved(level) {",
     "    place(top + left, pdf.artifact(body + tabtibble-topic-continued))",
     "    tabtibble-topic-fits(level, body + tabtibble-topic-continued)",
@@ -539,11 +543,14 @@ resolve_typst_topic_continued <- function(topic_continued = NULL) {
 #'   value is printed in the first row of its group, and in the first row of
 #'   each page (or page column) the group continues onto, and nowhere else.
 #'   The repeated value is followed by the continuation mark ("S001
-#'   (continued)"), and the column is as wide as its marked values need on
-#'   every page, so a repeat does not wrap where the value did not. Every
-#'   row of a group keeps the room its topic value takes, so where Typst has
-#'   to narrow a topic column and its values wrap, each row of the table is
-#'   as tall as its wrapped value. A topic value is kept in one piece on one
+#'   (continued)"). Every row that could show a repeat keeps the room its
+#'   marked value takes, on every page, so the column is as wide as its
+#'   marked values need and a page with a repeat is laid out like one
+#'   without. Where Typst has to narrow a topic column, its marked values
+#'   wrap, between words (a topic value is not hyphenated), and each row of
+#'   the table is as tall as its wrapped marked value: put topic columns in
+#'   the heading line, or drop the mark, to get the rows back to one line.
+#'   A topic value is kept in one piece on one
 #'   page. The table is refused, with a Typst compile error that says so,
 #'   when a topic value is taller than a page has room for, or when a topic
 #'   column is narrower than the longest word of its values or of the mark:
