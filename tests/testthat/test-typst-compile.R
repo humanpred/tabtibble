@@ -391,6 +391,42 @@ test_that("a column header shows every text as the characters given", {
   expect_identical(shown, markup_shown)
 })
 
+test_that("a repeated topic value, hidden and shown, takes every text as the characters given", {
+  skip_typst_compile_tests()
+  # A group of two rows for each text, each a document of one page. The
+  # second row's cell holds the text hidden, and shows it over the hidden
+  # copy when it starts a page.
+  moved <- "  prev == none or prev.page != pos.page or pos.y < prev.y"
+  ids <- sprintf("r%03d", seq_along(markup_triggers))
+  tables <- lapply(seq_along(markup_triggers), function(k) {
+    d <- data.frame(topic = rep(markup_triggers[[k]], 2), id = c(sprintf("q%03d", k), ids[[k]]))
+    attr(d, "tabtibble_topic_continued") <- ""
+    src <- typst_table_document(d, "topic", page = "#set page(width: 16cm, height: 10cm, margin: 0.8cm)")
+    expect_identical(sum(src == moved), 1L)
+    src
+  })
+  # As written: the hidden text compiles, and the second row shows its id
+  # alone.
+  hidden <- compile_typst(unlist(tables))
+  expect_silent_typst_compile(hidden)
+  expect_identical(length(hidden$pages), length(markup_triggers))
+  second_rows <- vapply(
+    seq_along(ids),
+    function(k) line_text(hidden$pages[[k]], hidden$pages[[k]]$y[hidden$pages[[k]]$text == ids[[k]]], drop = ids[[k]]),
+    character(1)
+  )
+  expect_identical(second_rows, rep("", length(ids)))
+  # Made to show its repeat, as if it started a page: the text as given.
+  shown <- compile_typst(unlist(lapply(tables, function(src) replace(src, src == moved, "  true"))))
+  expect_silent_typst_compile(shown)
+  second_rows <- vapply(
+    seq_along(ids),
+    function(k) line_text(shown$pages[[k]], shown$pages[[k]]$y[shown$pages[[k]]$text == ids[[k]]], drop = ids[[k]]),
+    character(1)
+  )
+  expect_identical(second_rows, markup_shown)
+})
+
 test_that("the continuation mark shows every text as the characters given", {
   skip_typst_compile_tests()
   # One table of two rows for each mark, each a document of one page; the
