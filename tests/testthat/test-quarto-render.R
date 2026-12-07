@@ -53,7 +53,9 @@ test_that("a typst-backend topic listing spans multiple pages with the header an
 
   pages <- render_typst_pdf_pages(c(
     "```{=typst}",
-    "#set page(height: 6cm)",
+    # Several rows on a page: at 6cm the page is lower than Quarto's margins
+    # together, and a topic cell is refused as running past the bottom one.
+    "#set page(height: 12cm)",
     "```",
     "",
     "```{r echo=FALSE}",

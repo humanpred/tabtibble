@@ -95,16 +95,3 @@ topic_group_changes <- function(x, topic_cols) {
   }
   changed
 }
-
-# Which rows end a topic group, at each topic level: the row before each
-# row that starts a group, and the table's last row.
-#
-# @param changes The logical matrix from `topic_group_changes()`.
-# @returns A logical matrix of the same shape.
-# @keywords internal
-topic_group_ends <- function(changes) {
-  if (nrow(changes) == 0) {
-    return(changes)
-  }
-  rbind(changes[-1, , drop = FALSE], rep(TRUE, ncol(changes)))
-}

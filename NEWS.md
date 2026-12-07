@@ -8,8 +8,18 @@
   value (`"(continued)"` prints "S001 (continued)"). This is the new default
   layout for `topic_cols`; set the `tabtibble_topic_layout` attribute to
   `"header"` for the topic values in a header line above each group
-  instead, which takes no column width. A missing topic value is now a
-  group of its own rather than an error.
+  instead, which takes no column width. A table that set
+  `tabtibble_topic_labels` therefore now gets the column layout by default,
+  and that attribute is read only by the header layout. A missing topic
+  value is now a group of its own rather than an error.
+* In the column layout a topic value is kept in one piece on one page, and
+  every row of its group keeps the room it takes: where Typst has to narrow
+  a topic column and the values wrap, the rows are as tall as the wrapped
+  value. A table whose topic value is taller than a page has room for, or
+  whose topic column is narrower than the longest word of its values or of
+  the mark, is refused with a Typst compile error that says what to do
+  (more width, shorter values, or the header layout), instead of being laid
+  out wrongly.
 * In the `"header"` topic layout, the `"typst"` backend shows a table's
   topic values on one line at the left of the table ("A, S001", or
   "Part: A, Subject: S001" with `tabtibble_topic_labels`), repeated at the

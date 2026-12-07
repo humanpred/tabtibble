@@ -98,22 +98,6 @@ test_that("topic_group_changes: one row starts a group at every level, and no ro
   )
 })
 
-test_that("topic_group_ends flags the row before each group start, and the last row", {
-  d <- data.frame(
-    subject = c("S1", "S1", "S1", "S2"),
-    analyte = c("X", "X", "Y", "X")
-  )
-  changes <- topic_group_changes(d, c("subject", "analyte"))
-  out <- topic_group_ends(changes)
-  expect_identical(out[, 1], c(FALSE, FALSE, TRUE, TRUE)) # subject
-  expect_identical(out[, 2], c(FALSE, TRUE, TRUE, TRUE))  # analyte
-  # One row is the start and the end of its group; no rows give no rows.
-  one <- topic_group_changes(data.frame(subject = "S1"), "subject")
-  expect_identical(topic_group_ends(one), matrix(TRUE, nrow = 1, ncol = 1))
-  none <- topic_group_changes(data.frame(subject = character(0)), "subject")
-  expect_identical(topic_group_ends(none), none)
-})
-
 test_that("new_tab_tibble validates topic_cols and stores them", {
   d <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
   d_tab <- new_tab_tibble(
