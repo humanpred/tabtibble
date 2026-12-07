@@ -42,11 +42,14 @@ left of the table and left-aligned, as LaTeX's TopicLongTable does. A
 value is printed in the first row of its group, and in the first row of
 each page (or page column) the group continues onto, and nowhere else.
 The repeated value is followed by the continuation mark ("S001
-(continued)"), and the column is as wide as its marked values need on
-every page, so a repeat does not wrap where the value did not. Every
-row of a group keeps the room its topic value takes, so where Typst has
-to narrow a topic column and its values wrap, each row of the table is
-as tall as its wrapped value. A topic value is kept in one piece on one
+(continued)"). Every row that could show a repeat keeps the room its
+marked value takes, on every page, so the column is as wide as its
+marked values need and a page with a repeat is laid out like one
+without. Where Typst has to narrow a topic column, its marked values
+wrap, between words (a topic value is not hyphenated), and each row of
+the table is as tall as its wrapped marked value: put topic columns in
+the heading line, or drop the mark, to get the rows back to one line.
+A topic value is kept in one piece on one
 page. The table is refused, with a Typst compile error that says so,
 when a topic value is taller than a page has room for, or when a topic
 column is narrower than the longest word of its values or of the mark:
