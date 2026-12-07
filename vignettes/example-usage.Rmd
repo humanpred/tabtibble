@@ -105,10 +105,12 @@ for every backend, so you never need to escape them yourself.
 
 The `"typst"` backend reproduces what LaTeX's TopicLongTable gave: a listing
 sorted by one or more "topic" columns (for example subject, then analyte)
-that prints each topic value once, as a group header above its rows, instead
-of repeating it on every row. When the group runs onto the next page, the
-column header and the current topic repeat at the top of that page, so a
-reader never sees a page of data with no idea which subject it belongs to.
+that prints the topic values once, on one line above the group's rows (at
+the left of the table, the topic columns outer to inner, separated by
+commas), instead of repeating them on every row. When the group runs onto
+the next page, the column header and that line repeat at the top of that
+page, so a reader never sees a page of data with no idea which subject it
+belongs to.
 Declare the topic columns with `topic_cols`; the underlying table must
 already be sorted by them:
 
@@ -174,9 +176,9 @@ such as `"2fr"`. Name every column, or give the widths in column order:
 attr(params, "tabtibble_widths") <- c(Parameter = "auto", Value = "1fr")
 ```
 
-`tabtibble_topic_labels = TRUE` shows each topic header as
+`tabtibble_topic_labels = TRUE` shows each topic value as
 "<column name>: <value>" (here "subject: S001") rather than the value alone,
-so a topic row says what it is:
+so a topic line says what it is:
 
 ```{r topic-labels-example}
 attr(conc, "tabtibble_topic_labels") <- TRUE

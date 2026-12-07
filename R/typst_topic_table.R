@@ -1,9 +1,9 @@
 # The "typst" backend: a hand-written raw Typst `#table(...)` (no new
-# dependency -- Typst's `table.header(level = ...)` already gives repeating,
-# nested group headers, verified against the installed Typst 0.14.2). This
-# reproduces LaTeX's TopicLongTable: a `topic_cols` group value is printed
-# once, above its rows, and repeats (with the column header) at the top of
-# each page the group continues onto.
+# dependency -- Typst's `table.header(level = ...)` already gives a
+# repeating group header under the column header, verified against Typst
+# 0.14.2 and 0.15.1). A `topic_cols` group's values are printed once, on one
+# line above its rows, and that line repeats (with the column header) at the
+# top of each page the group continues onto.
 
 #' Resolve per-column Typst table alignment
 #'
@@ -174,14 +174,15 @@ resolve_typst_topic_labels <- function(topic_labels = NULL) {
 #' onto. A rule (`table.hline()`) closes the column header, so it repeats
 #' with it under the header on every page, and another ends the table: the
 #' rules frame the data. When `topic_cols` is non-empty, each distinct
-#' combination of topic values is additionally emitted once, as its own
-#' repeating header row (`table.header(level = 2, ...)` for the first topic
-#' column, `level = 3` for the second, and so on) spanning the data columns,
-#' immediately above its rows; `x` must already be sorted by `topic_cols`
-#' (`new_tab_tibble()` checks this). A topic header is never left alone at
-#' the bottom of a page -- Typst keeps a `table.header` row with at least the
-#' row after it, verified against a render long enough to force the break.
-#' Without `topic_cols`, this is an ordinary repeating-header table.
+#' combination of topic values is additionally emitted once, as one
+#' repeating header row (`table.header(level = 2, ...)`) spanning the data
+#' columns, immediately above its rows: the topic values on a single line,
+#' outer to inner, separated by ", " and left-aligned. `x` must already be
+#' sorted by `topic_cols` (`new_tab_tibble()` checks this). A topic header is
+#' never left alone at the bottom of a page -- Typst keeps a `table.header`
+#' row with at least the row after it, verified against a render long enough
+#' to force the break. Without `topic_cols`, this is an ordinary
+#' repeating-header table.
 #'
 #' Attributes of `x` adjust the table:
 #'
@@ -190,9 +191,9 @@ resolve_typst_topic_labels <- function(topic_labels = NULL) {
 #' * `"tabtibble_header_cols"`: the number of leading data columns that
 #'   label their rows; a vertical rule (`table.vline()`) separates them from
 #'   the other columns.
-#' * `"tabtibble_topic_labels"`: `TRUE` to show each topic header as
+#' * `"tabtibble_topic_labels"`: `TRUE` to show each topic value as
 #'   "<column name>: <value>" instead of the value alone, so a topic row says
-#'   what it is.
+#'   what it is ("Part: A, Subject: S001" rather than "A, S001").
 #' * `"tabtibble_typst_raw"`: the names of data columns whose cells are
 #'   already Typst markup (for example `$r^2$`); they are written as given,
 #'   not escaped, so the caller escapes any literal text in them. The other
@@ -249,24 +250,24 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
   )
 
   n_row <- nrow(x)
-  if (n_row > 0 && length(topic_cols) > 0) {
+  n_topic <- length(topic_cols)
+  if (n_row > 0 && n_topic > 0) {
     changes <- topic_group_changes(x, topic_cols)
   }
   for (i in seq_len(n_row)) {
-    if (length(topic_cols) > 0) {
-      for (lvl in seq_along(topic_cols)) {
-        if (changes[i, lvl]) {
-          value <- .format_typst_cell(x[[topic_cols[[lvl]]]][i])
-          if (topic_labels) {
-            value <- paste0(topic_names[[lvl]], ": ", value)
-          }
-          cat(
-            "  table.header(level: ", lvl + 1L,
-            ", table.cell(colspan: ", n_col, ")[*", value, "*]),\n",
-            sep = ""
-          )
-        }
+    # The innermost level starts a group whenever any level does.
+    if (n_topic > 0 && changes[i, n_topic]) {
+      values <- vapply(topic_cols, function(cn) .format_typst_cell(x[[cn]][i]), character(1))
+      if (topic_labels) {
+        values <- paste0(topic_names, ": ", values)
       }
+      # `align: left` because a spanning cell otherwise takes the alignment
+      # of the first column it covers (right, for a numeric column).
+      cat(
+        "  table.header(level: 2, table.cell(colspan: ", n_col, ", align: left)[*",
+        paste(values, collapse = ", "), "*]),\n",
+        sep = ""
+      )
     }
     cells <- vapply(data_cols, function(cn) .typst_cell(.format_typst_cell(x[[cn]][i])), character(1))
     cat("  ", paste(cells, collapse = ", "), ",\n", sep = "")

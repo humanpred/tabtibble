@@ -118,6 +118,62 @@ test_that("a typst-backend table with a single topic group repeats that group's 
   }
 })
 
+test_that("a typst-backend listing repeats its topic values on one line, at the left, on every page", {
+  skip_quarto_tests()
+
+  pages <- render_typst_pdf_pages(
+    c(
+      "```{=typst}",
+      "#set page(height: 6cm)",
+      "```",
+      "",
+      "```{r echo=FALSE}",
+      "options(tabtibble.backend = 'typst')",
+      "d <- data.frame(",
+      "  Part = 'P1',",
+      "  Subject = rep(c('S001', 'S002'), each = 12),",
+      "  time = rep(0:11, times = 2),",
+      "  value = sprintf('r%02d', 1:24),",
+      "  note = 'a note that makes the table wider than its topic line'",
+      ")",
+      "attr(d, 'tabtibble_topic_labels') <- TRUE",
+      "d_tab <- new_tab_tibble(tibble::tibble(",
+      "  table = list(d),",
+      "  caption = 'Two topics',",
+      "  label = 'twotopics',",
+      "  topic_cols = list(c('Part', 'Subject'))",
+      "))",
+      "```",
+      "",
+      "```{r results='asis'}",
+      "knit_print(d_tab)",
+      "```"
+    ),
+    reader = pdftools::pdf_data
+  )
+
+  subject_of_row <- stats::setNames(rep(c("S001", "S002"), each = 12), sprintf("r%02d", 1:24))
+  table_pages <- Filter(function(page) any(page$text %in% names(subject_of_row)), pages)
+  # The table runs over several pages, so both subjects continue onto a
+  # page after the one they start on.
+  expect_gt(length(table_pages), 3)
+  for (page in table_pages) {
+    subjects <- unique(unname(subject_of_row[intersect(names(subject_of_row), page$text)]))
+    part_words <- page[page$text == "Part:", ]
+    part_words <- part_words[order(part_words$y), ]
+    # One topic line for each subject with rows on the page.
+    expect_identical(nrow(part_words), length(subjects))
+    for (idx in seq_len(nrow(part_words))) {
+      line <- page[page$y == part_words$y[idx], ]
+      # The whole line: both topics, and nothing else.
+      expect_identical(line$text[order(line$x)], c("Part:", "P1,", "Subject:", subjects[[idx]]))
+    }
+    # The line starts at the table's left edge: no later than the header of
+    # the first column, which is numeric and so right-aligned.
+    expect_true(all(part_words$x <= page$x[page$text == "time"]))
+  }
+})
+
 test_that("a typst-backend table without topic_cols is an ordinary (non-grouped) repeating-header table", {
   skip_quarto_tests()
 

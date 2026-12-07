@@ -37,7 +37,11 @@ quarto_typst_preamble <- c(
   "```"
 )
 
-render_typst_pdf_pages <- function(body_lines) {
+# `reader` reads the rendered PDF, one element per page:
+# `pdftools::pdf_text()` (the default) for each page's text, or
+# `pdftools::pdf_data()` for each page's words with their positions (`x`
+# and `y`, in points from the page's top left).
+render_typst_pdf_pages <- function(body_lines, reader = pdftools::pdf_text) {
   dir <- tempfile("tabtibble-quarto-")
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
@@ -46,7 +50,7 @@ render_typst_pdf_pages <- function(body_lines) {
   writeLines(c(quarto_typst_preamble, body_lines), qmd)
   quarto::quarto_render(qmd, output_format = "typst", quiet = TRUE, as_job = FALSE)
   expect_true(file.exists(pdf))
-  pdftools::pdf_text(pdf)
+  reader(pdf)
 }
 
 render_typst_pdf <- function(body_lines) {

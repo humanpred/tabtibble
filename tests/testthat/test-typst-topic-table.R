@@ -14,13 +14,11 @@ test_that("render_typst_table emits the exact expected Typst for a two-level top
       "  columns: 2,",
       "  align: (right, right,),",
       "  table.header(repeat: true, [*time*], [*value*], table.hline(),),",
-      "  table.header(level: 2, table.cell(colspan: 2)[*S1*]),",
-      "  table.header(level: 3, table.cell(colspan: 2)[*X*]),",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*S1, X*]),",
       "  [0], [1.5],",
-      "  table.header(level: 3, table.cell(colspan: 2)[*Y*]),",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*S1, Y*]),",
       "  [0], [2.5],",
-      "  table.header(level: 2, table.cell(colspan: 2)[*S2*]),",
-      "  table.header(level: 3, table.cell(colspan: 2)[*X*]),",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*S2, X*]),",
       "  [0], [3.5],",
       "  table.hline(),",
       ")",
@@ -288,7 +286,7 @@ test_that("render_typst_table refuses a tabtibble_topic_labels that is not a sin
   attr(d, "tabtibble_topic_labels") <- FALSE
   expect_identical(
     capture.output(render_typst_table(d, topic_cols = "subject"))[6],
-    "  table.header(level: 2, table.cell(colspan: 1)[*S1*]),"
+    "  table.header(level: 2, table.cell(colspan: 1, align: left)[*S1*]),"
   )
 })
 
@@ -297,7 +295,7 @@ test_that("render_typst_table escapes column names in the column header and in t
   attr(d, "tabtibble_topic_labels") <- TRUE
   out <- capture.output(render_typst_table(d, topic_cols = "Sub_ject"))
   expect_identical(out[5], "  table.header(repeat: true, [*AUC\\**], [*Cmax\\#1*], table.hline(),),")
-  expect_identical(out[6], "  table.header(level: 2, table.cell(colspan: 2)[*Sub\\_ject: S1*]),")
+  expect_identical(out[6], "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Sub\\_ject: S1*]),")
 })
 
 test_that("resolve_typst_header_cols says so when every column is a topic column", {
@@ -309,24 +307,44 @@ test_that("resolve_typst_header_cols says so when every column is a topic column
   )
 })
 
-test_that("render_typst_table names each topic header's column with tabtibble_topic_labels", {
+test_that("render_typst_table names each topic value's column with tabtibble_topic_labels", {
   d <- data.frame(Part = c("A", "A"), Subject = c("S001", "S_2"), value = 1:2)
   attr(d, "tabtibble_topic_labels") <- TRUE
   out <- capture.output(render_typst_table(d, topic_cols = c("Part", "Subject")))
   expect_identical(
-    out[6:10],
+    out[6:9],
     c(
-      "  table.header(level: 2, table.cell(colspan: 1)[*Part: A*]),",
-      "  table.header(level: 3, table.cell(colspan: 1)[*Subject: S001*]),",
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*Part: A, Subject: S001*]),",
       "  [1],",
-      "  table.header(level: 3, table.cell(colspan: 1)[*Subject: S\\_2*]),",
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*Part: A, Subject: S\\_2*]),",
       "  [2],"
     )
   )
-  # Without the attribute, a topic header is the value alone.
+  # Without the attribute, a topic header is the values alone.
   attr(d, "tabtibble_topic_labels") <- NULL
   out_plain <- capture.output(render_typst_table(d, topic_cols = c("Part", "Subject")))
-  expect_identical(out_plain[6], "  table.header(level: 2, table.cell(colspan: 1)[*A*]),")
+  expect_identical(out_plain[6], "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A, S001*]),")
+})
+
+test_that("render_typst_table writes one topic header line per group, also when only an outer topic changes", {
+  d <- data.frame(Part = c("A", "B", "B"), Subject = c("S1", "S1", "S1"), value = 1:3)
+  out <- capture.output(render_typst_table(d, topic_cols = c("Part", "Subject")))
+  expect_identical(
+    out[6:10],
+    c(
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A, S1*]),",
+      "  [1],",
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*B, S1*]),",
+      "  [2],",
+      "  [3],"
+    )
+  )
+  # A missing topic value is an empty place in the line.
+  d_na <- data.frame(Part = "A", Subject = NA_character_, value = 1)
+  expect_identical(
+    capture.output(render_typst_table(d_na, topic_cols = c("Part", "Subject")))[6],
+    "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A, *]),"
+  )
 })
 
 test_that("render_typst_table writes tabtibble_typst_raw columns as given and escapes the others", {

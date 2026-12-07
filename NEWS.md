@@ -1,5 +1,10 @@
 # tabtibble 0.0.2.9001
 
+* The `"typst"` backend shows a table's topic values on one line at the
+  left of the table ("A, S001", or "Part: A, Subject: S001" with
+  `tabtibble_topic_labels`), repeated at the top of each page the group
+  continues onto. Before, each topic column had a line of its own, and the
+  lines were right-aligned when the table's first column was numeric.
 * The `"typst"` backend frames each table's data with a rule under the
   column header (repeated with the header on every page) and one at the end
   of the table. Attributes on a table adjust it further:
