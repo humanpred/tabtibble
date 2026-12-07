@@ -203,3 +203,136 @@ test_that("a topic column narrower than a word of its values is refused with wha
   pages <- compile_typst_table(d, "Treatment", page = "#set page(width: 10cm, height: 12cm, margin: 0.8cm)")
   expect_topic_column_words(pages, d, "Treatment", continued = "")
 })
+
+# Texts that Typst markup would not show as they are written. Every
+# construct of the markup table of the Typst 0.15 syntax reference, and
+# every shorthand of its symbols reference, is here at least once, alone and
+# inside a text, with the characters around them that look like markup and
+# are not.
+markup_triggers <- c(
+  # comments, and the term list that a leading slash starts
+  "a // b", "// c", "/* c */ d", "a /* c", "/ z", "/ Term: desc", "/", "ng/mL", "term: desc",
+  # the line-start markers: heading, bullet list, numbered list
+  "= y", "== y", "=", "a = b", "x=1", "=1", "- w", "- 3", "-", "a - b", "+ x", "+", "a + b", "+1",
+  "1. x", "12. x", "1.", "a. b", "A. x", "i. x", "1) x", "(1) x",
+  # shorthands: dashes, soft hyphen, minus sign, ellipsis, no-break space
+  "a--b", "a---b", "x-?y", "-1.5", "a -1", "1-2", "1e-05", "2024-01-05", "a...b", "wait...", "..", ".", "a.",
+  "a~b", "~", "~=",
+  # smart quotes
+  "it's", "'q'", "'", "say \"hi\"", "\"",
+  # strong, emphasis, raw, math
+  "*b*", "*", "a*b", "_e_", "_", "a_b", "`raw`", "`", "a`b", "$x$", "$", "5$",
+  # labels, references, code, escapes, content blocks
+  "<lab>", "a <b> c", "<", ">", "<=", ">=", "<-", "->", "=>", "!=", "@ref", "@", "a@b.c", "#let", "#", "#1",
+  "a\\b", "\\", "a\\\\b", "\\u{41}", "a [b] c", "[", "]",
+  # links
+  "https://example.com/x", "http://a.b", "see https://x.y.",
+  # punctuation that is not markup, and text outside ASCII
+  "100%", "a & b", "a:b", "(c)", "x^2", "a|b", "{x}", "a;b", "!", "\u00b5g/mL", "na\u00efve caf\u00e9", "\u03b1\u2013\u03b2"
+)
+
+# A text as a PDF's words give it back: the words, one space between them.
+squish <- function(x) {
+  trimws(gsub("[[:space:]]+", " ", x))
+}
+
+# The text of the line at height `y`, without the words in `drop`.
+line_text <- function(page, y, drop = character(0)) {
+  words <- line_at(page, y)
+  paste(words[!(words %in% drop)], collapse = " ")
+}
+
+test_that("the markup triggers are distinct texts", {
+  expect_identical(anyDuplicated(markup_triggers), 0L)
+  expect_identical(squish(markup_triggers), markup_triggers)
+})
+
+test_that("a data cell shows every text as the characters given", {
+  skip_typst_compile_tests()
+  d <- data.frame(id = sprintf("r%03d", seq_along(markup_triggers)), value = markup_triggers)
+  page <- compile_typst_table(d, page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
+  expect_identical(unname(shown), markup_triggers)
+})
+
+test_that("a number and a date are shown as R formats them", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    id = c("r001", "r002", "r003"),
+    number = c(-1.5, 1e-05, -2e+10),
+    date = as.Date(c("2024-01-05", "1999-12-31", NA))
+  )
+  page <- compile_typst_table(d, page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
+  # A hyphen-minus, not Typst's minus sign (U+2212).
+  expect_identical(unname(shown), c("-1.5 2024-01-05", "1e-05 1999-12-31", "-2e+10"))
+})
+
+test_that("a topic value in its column shows every text as the characters given", {
+  skip_typst_compile_tests()
+  d <- data.frame(topic = markup_triggers, id = sprintf("r%03d", seq_along(markup_triggers)))
+  attr(d, "tabtibble_topic_continued") <- ""
+  page <- compile_typst_table(d, "topic", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
+  expect_identical(unname(shown), markup_triggers)
+})
+
+test_that("a topic value in the heading line shows every text as the characters given", {
+  skip_typst_compile_tests()
+  d <- data.frame(topic = markup_triggers, id = sprintf("r%03d", seq_along(markup_triggers)))
+  attr(d, "tabtibble_topic_layout") <- "header"
+  page <- compile_typst_table(d, "topic", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  # Under the column header, a heading line and then its row, for each row.
+  heights <- sort(unique(page$y))
+  expect_identical(length(heights), 1L + 2L * nrow(d))
+  expect_identical(vapply(heights[2 * seq_len(nrow(d)) + 1], function(y) line_text(page, y), character(1)), d$id)
+  shown <- vapply(heights[2 * seq_len(nrow(d))], function(y) line_text(page, y), character(1))
+  expect_identical(shown, markup_triggers)
+})
+
+test_that("a column header shows every text as the characters given", {
+  skip_typst_compile_tests()
+  ids <- sprintf("c%03d", seq_along(markup_triggers))
+  d <- as.data.frame(as.list(stats::setNames(ids, markup_triggers)), check.names = FALSE)
+  page <- compile_typst_table(d, page = "#set page(width: 1200cm, height: auto, margin: 0.8cm)")[[1]]
+  # A column starts where its cell does: the cells are left-aligned.
+  row <- page[page$text %in% ids, ]
+  expect_identical(row$text[order(row$x)], ids)
+  left <- sort(row$x)
+  header <- page[page$y == min(page$y), ]
+  column <- findInterval(header$x, left - 1)
+  shown <- vapply(
+    seq_along(ids),
+    function(j) paste(header$text[column == j][order(header$x[column == j])], collapse = " "),
+    character(1)
+  )
+  expect_identical(shown, markup_triggers)
+})
+
+test_that("the continuation mark shows every text as the characters given", {
+  skip_typst_compile_tests()
+  # One table of two rows for each mark, each a document of one page; the
+  # second row's cell is made to show its repeat, as if it started a page.
+  moved <- "  prev == none or prev.page != pos.page or pos.y < prev.y"
+  ids <- sprintf("r%03d", seq_along(markup_triggers))
+  tables <- lapply(seq_along(markup_triggers), function(k) {
+    d <- data.frame(topic = c("value", "value"), id = c(sprintf("q%03d", k), ids[[k]]))
+    attr(d, "tabtibble_topic_continued") <- markup_triggers[[k]]
+    src <- typst_table_document(d, "topic", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")
+    expect_identical(sum(src == moved), 1L)
+    replace(src, src == moved, "  true")
+  })
+  # Compiled as one: each document's page setup starts a new page.
+  compiled <- compile_typst(unlist(tables))
+  expect_silent_typst_compile(compiled)
+  expect_identical(length(compiled$pages), length(markup_triggers))
+  shown <- vapply(
+    seq_along(ids),
+    function(k) {
+      page <- compiled$pages[[k]]
+      line_text(page, page$y[page$text == ids[[k]]], drop = c(ids[[k]], "value"))
+    },
+    character(1)
+  )
+  expect_identical(shown, markup_triggers)
+})

@@ -151,11 +151,19 @@
   sprintf("(%s)", paste0("[", words, "],", collapse = " "))
 }
 
-# A column's cells' display text, each formatted on its own (see
-# `.format_typst_cell()`): formatting the column as a whole would give
-# numbers a common number of decimals.
-.format_typst_column <- function(x) {
-  vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
+# A column's cells as Typst markup: each cell's display text, formatted on
+# its own (formatting the column as a whole would give numbers a common
+# number of decimals) and then escaped, whatever the column's type: a
+# number has a `-` that Typst would make a minus sign, and a date has two.
+#
+# @param x A column.
+# @param raw Whether the column's cells are Typst markup already, written
+#   as given.
+# @returns A character vector, one element per cell.
+# @keywords internal
+.typst_column_text <- function(x, raw = FALSE) {
+  text <- vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
+  if (raw) text else escape_typst(text)
 }
 
 # The text of a topic heading line: the topic values, outer to inner.
@@ -216,10 +224,9 @@ resolve_typst_align <- function(x, align = NULL) {
   unname(align)
 }
 
-# One cell's display text, matching `escape_typst_df()`'s coverage: NA
-# becomes empty (Typst renders an empty cell, as `knitr::kable()` does for
-# NA by default), everything else via `format()` so numeric columns keep
-# ordinary R formatting.
+# One cell's display text: NA becomes empty (Typst renders an empty cell,
+# as `knitr::kable()` does for NA by default), everything else via
+# `format()` so numeric columns keep ordinary R formatting.
 .format_typst_cell <- function(x) {
   out <- format(x, trim = TRUE, justify = "none")
   out[is.na(x)] <- ""
@@ -491,9 +498,6 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
       call. = FALSE
     )
   }
-  x_raw <- x[raw_cols]
-  x <- escape_typst_df(x)
-  x[raw_cols] <- x_raw
   n_col <- length(data_cols)
   align <- c(rep("left", n_lead), resolve_typst_align(x[data_cols], attr(x, "tabtibble_align", exact = TRUE)))
   columns <- resolve_typst_widths(x[data_cols], attr(x, "tabtibble_widths", exact = TRUE), n_lead = n_lead)
@@ -502,7 +506,7 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
   n_row <- nrow(x)
   if (n_row > 0 && n_topic > 0) {
     changes <- topic_group_changes(x, topic_cols)
-    topic_values <- lapply(x[topic_cols], .format_typst_column)
+    topic_values <- lapply(x[topic_cols], .typst_column_text)
   }
   header_cells <- vapply(escape_typst(c(lead_cols, data_cols)), .typst_header_cell, character(1))
   line <- seq_len(n_line)
@@ -529,7 +533,7 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
   cat("  table.header(repeat: true, ", paste(header_cells, collapse = ", "), ", table.hline(),),\n", sep = "")
 
   for (i in seq_len(n_row)) {
-    cells <- vapply(data_cols, function(cn) .typst_cell(.format_typst_cell(x[[cn]][i])), character(1))
+    cells <- vapply(data_cols, function(cn) .typst_cell(.typst_column_text(x[[cn]][i], cn %in% raw_cols)), character(1))
     if (n_topic > 0) {
       values <- vapply(topic_values, function(column) column[[i]], character(1))
       # The innermost level of the heading line starts a group whenever any

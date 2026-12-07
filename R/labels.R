@@ -75,25 +75,47 @@ derive_label <- function(caption) {
   if (nzchar(slug)) paste0(slug, "-", hash) else hash
 }
 
-# Typst markup-significant characters (and, for the "markdown" backend, the
-# same set of Pandoc-markdown-significant characters -- the two coincide
-# here). Order matters: the backslash must be escaped first, so that the
-# backslashes introduced by escaping the other characters are not themselves
-# re-escaped.
-.typst_specials <- c("\\", "*", "_", "#", "@", "$", "<", ">", "`", "[", "]")
+# The characters that start a construct of Typst markup, wherever they stand
+# in a text (the markup table of the Typst 0.15 syntax reference, and the
+# shorthands of its symbols reference):
+#
+# * `\` escapes and line breaks; `*` strong; `_` emphasis; `` ` `` raw text;
+#   `$` math; `#` code; `@` references; `<` and `>` labels; `[` and `]`
+#   content blocks;
+# * `/` comments (`//`, `/* */`) and term lists (`/ Term: text`), and with
+#   it the `//` of a URL, which Typst would otherwise turn into a link;
+# * `=` headings, `-` bullet lists and `+` numbered lists, at the start of a
+#   line or of a cell;
+# * `-` also the shorthands `--`, `---` and `-?`, and a minus sign (U+2212)
+#   before a digit; `~` a no-break space; `'` and `"` typographic quotes.
+#
+# Each is also a character Pandoc's markdown lets a backslash escape. Order
+# matters: the backslash must be escaped first, so that the backslashes
+# introduced by escaping the other characters are not themselves re-escaped.
+.typst_specials <- c(
+  "\\", "*", "_", "#", "@", "$", "<", ">", "`", "[", "]", "/", "=", "-", "+", "~", "'", "\""
+)
 
 #' Escape Typst/Pandoc-markdown-significant characters
 #'
-#' Backslash-escapes each of `* _ # @ $ < > \ \` [ ]` so that it renders as a
-#' literal character rather than being interpreted as markup, whether the
-#' text is embedded in the surrounding Quarto/Pandoc markdown (captions) or
-#' handed to `knitr::kable()` / `tinytable::tt()`, whose output is itself
-#' parsed as markdown or Typst source respectively. Verified against Quarto
-#' 1.9.37 + Typst 0.14.2: `gt` and `flextable` already escape their own cell
-#' content on the way to Typst, so this function is applied to captions
-#' always, and to cell text only for the "markdown" and "tinytable" backends
-#' (see `render_backend_table()`); applying it to `gt`/`flextable` output
-#' would double-escape.
+#' Backslash-escapes every character that starts a construct of Typst markup
+#' -- `* _ # @ $ < > \ \` [ ] / = - + ~ ' "` -- and a period that is next to
+#' another one or ends a word (the `...` of an ellipsis, and the `1.` of a
+#' numbered list), so that a text renders as the characters it is made of:
+#' a `//` does not start a comment that swallows the rest of a cell, a
+#' leading `-` is not a bullet, `-1.5` keeps its hyphen-minus, and quotes
+#' stay straight. Whitespace is not covered: Typst markup, like markdown,
+#' shows a run of spaces or a line break as one space.
+#'
+#' The same escapes work where the text is embedded in the surrounding
+#' Quarto/Pandoc markdown (captions) or handed to `knitr::kable()` /
+#' `tinytable::tt()`, whose output is itself parsed as markdown or Typst
+#' source respectively. Verified against Quarto 1.9.37 + Typst 0.14.2 and
+#' Quarto 1.10.20 + Typst 0.15.1: `gt` and `flextable` already escape their
+#' own cell content on the way to Typst, so this function is applied to
+#' captions always, and to cell text only for the "markdown", "tinytable"
+#' and "typst" backends (see `render_backend_table()`); applying it to
+#' `gt`/`flextable` output would double-escape.
 #'
 #' @param x A character vector.
 #' @returns `x` with each special character backslash-escaped.
@@ -102,11 +124,13 @@ escape_typst <- function(x) {
   for (ch in .typst_specials) {
     x <- gsub(ch, paste0("\\", ch), x, fixed = TRUE)
   }
-  x
+  gsub("\\.(?=[.[:space:]]|$)|(?<=\\.)\\.", "\\\\.", x, perl = TRUE)
 }
 
-# Apply `escape_typst()` to every character/factor column of a data.frame
-# (numeric/logical/Date columns cannot contain Typst-significant characters).
+# Apply `escape_typst()` to every character/factor column of a data.frame.
+# The other columns are left as they are, for the backend to format: the
+# "typst" backend escapes each cell's text after formatting it instead
+# (`render_typst_table()`), as a number has a `-` and a date two.
 escape_typst_df <- function(x) {
   for (col in names(x)) {
     if (is.character(x[[col]])) {

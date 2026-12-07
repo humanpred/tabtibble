@@ -1,5 +1,13 @@
 # tabtibble 0.0.2.9001
 
+* Text in a table, a column name, a topic value or a caption now renders as
+  the characters it is made of. Before, Typst read more of it as markup
+  than was escaped: a `//` started a comment and the rest of the cell was
+  lost, a leading `- `, `+ ` or `= ` became a bullet, a number or a
+  heading, `~` a no-break space, `--` and `...` a dash and an ellipsis, and
+  `'` and `"` typographic quotes. In the `"typst"` backend a number's or a
+  date's `-` was shown as a minus sign (U+2212, which does not paste back
+  as a number); it is now the hyphen-minus R wrote.
 * The `"typst"` backend keeps each topic column as a column at the left of
   the table, as LaTeX's TopicLongTable does: a topic value is printed in the
   first row of its group and again in the first row of each page (or page
