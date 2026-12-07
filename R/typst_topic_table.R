@@ -168,12 +168,22 @@
 
 # The text of a topic heading line: the topic values, outer to inner.
 #
+# A value with nothing to show is written as "(missing)" when it is
+# missing and as "(blank)" when it is empty or only spaces. In a column, an
+# empty cell under the column's name says that; in a line, an empty place
+# between commas does not, and a line with nothing in it is not valid Typst
+# strong text. The two differ so that a missing and an empty value, which
+# are two groups, do not make two lines that read the same.
+#
 # @param names The escaped names of the topic columns in the line.
 # @param values Their escaped values for the group.
 # @param labels Whether each value is preceded by its column's name.
+# @param missing Whether each value is missing.
 # @returns A single string of Typst markup.
 # @keywords internal
-.typst_topic_line <- function(names, values, labels) {
+.typst_topic_line <- function(names, values, labels, missing = rep(FALSE, length(values))) {
+  values[!nzchar(trimws(values))] <- "(blank)"
+  values[missing] <- "(missing)"
   if (labels) {
     values <- paste0(names, ": ", values)
   }
@@ -431,10 +441,12 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #'   to inner, separated by ", " and left-aligned, as a repeating header row
 #'   (`table.header(level = 2, ...)`) spanning the data columns. The topic
 #'   columns take no width of their own, and the table needs at least one
-#'   column that is not a topic column. A topic header is never left alone
-#'   at the bottom of a page -- Typst keeps a `table.header` row with at
-#'   least the row after it, verified against a render long enough to force
-#'   the break.
+#'   column that is not a topic column. A value with nothing to show is
+#'   written "(missing)" when it is missing and "(blank)" when it is empty,
+#'   as an empty place in a line says nothing (in a column, an empty cell
+#'   does). A topic header is never left alone at the bottom of a page --
+#'   Typst keeps a `table.header` row with at least the row after it,
+#'   verified against a render long enough to force the break.
 #'
 #' Other attributes of `x` adjust the table. Those for columns are for the
 #' data columns (the columns not in `topic_cols`):
@@ -542,9 +554,10 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
         # `align: left` because a spanning cell otherwise takes the
         # alignment of the first column it covers (right, for a numeric
         # column).
+        missing <- vapply(topic_cols[line], function(cn) is.na(x[[cn]][i]), logical(1))
         cat(
           "  table.header(level: 2, table.cell(colspan: ", n_lead + n_col, ", align: left)[*",
-          .typst_topic_line(topic_names[line], values[line], topic_labels), "*]),\n",
+          .typst_topic_line(topic_names[line], values[line], topic_labels, missing), "*]),\n",
           sep = ""
         )
       }

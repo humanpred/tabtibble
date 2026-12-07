@@ -336,3 +336,25 @@ test_that("the continuation mark shows every text as the characters given", {
   )
   expect_identical(shown, markup_triggers)
 })
+
+test_that("a topic header line names a missing and an empty value, and compiles without a warning", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    Part = rep(c("P1", NA), times = c(12, 6)),
+    Subject = rep(c("S01", "", NA, "S01", NA), times = c(4, 4, 4, 3, 3)),
+    time = sprintf("t%d", sequence(c(4, 4, 4, 3, 3))),
+    id = sprintf("r%03d", 1:18)
+  )
+  attr(d, "tabtibble_topic_layout") <- "header"
+  pages <- compile_typst_table(d, c("Part", "Subject"), page = seven_row_page)
+  expect_topic_lines(pages, d, c("Part", "Subject"), continued = "", heading = 2L)
+  lines <- unlist(lapply(pages, function(page) vapply(sort(unique(page$y)), function(y) line_text(page, y), character(1))))
+  expect_identical(
+    unique(lines[!grepl("r[0-9]{3}$", lines) & lines != "time id"]),
+    c("P1, S01", "P1, (blank)", "P1, (missing)", "(missing), S01", "(missing), (missing)")
+  )
+  # With labels, a line says which value it is that the table lacks.
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  pages <- compile_typst_table(d, c("Part", "Subject"), page = seven_row_page)
+  expect_topic_lines(pages, d, c("Part", "Subject"), continued = "", heading = 2L, labels = TRUE)
+})

@@ -1,5 +1,9 @@
 # tabtibble 0.0.2.9001
 
+* A topic header line writes a value with nothing to show as "(missing)"
+  when it is missing and "(blank)" when it is empty ("Part: A, Subject:
+  (missing)"). Before, the place was left empty (", c"), and a line of only
+  such values made Typst warn about emphasis with no text in it.
 * Text in a table, a column name, a topic value or a caption now renders as
   the characters it is made of. Before, Typst read more of it as markup
   than was escaped: a `//` started a comment and the rest of the cell was

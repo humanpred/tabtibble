@@ -102,7 +102,8 @@ expect_topic_lines <- function(pages, d, topic_cols, continued, heading = 0L, la
       i <- segment$rows[[k]]
       if (heading > 0 && (starts[i, heading] || k == 1)) {
         values <- vapply(topic_cols[in_line], function(col) topic_text(d, col, i), character(1))
-        values[!nzchar(values)] <- "(blank)"
+        values[!nzchar(trimws(values))] <- "(blank)"
+        values[vapply(topic_cols[in_line], function(col) is.na(d[[col]][i]), logical(1))] <- "(missing)"
         if (labels) {
           values <- paste0(topic_cols[in_line], ": ", values)
         }

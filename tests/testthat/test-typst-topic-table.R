@@ -637,12 +637,38 @@ test_that("render_typst_table writes one topic header line per group, also when 
       "  [3],"
     )
   )
-  # A missing topic value is an empty place in the line.
-  d_na <- data.frame(Part = "A", Subject = NA_character_, value = 1)
-  attr(d_na, "tabtibble_topic_layout") <- "header"
+})
+
+test_that("a topic header line writes a value with nothing to show as (blank), or (missing)", {
+  expect_identical(.typst_topic_line(c("Part", "Subject"), c("A", "S1"), labels = FALSE), "A, S1")
+  expect_identical(.typst_topic_line(c("Part", "Subject"), c("A", ""), labels = FALSE), "A, (blank)")
+  expect_identical(.typst_topic_line(c("Part", "Subject"), c("", " "), labels = FALSE), "(blank), (blank)")
+  expect_identical(.typst_topic_line(c("Part", "Subject"), c("", "S1"), labels = TRUE), "Part: (blank), Subject: S1")
+  expect_identical(.typst_topic_line("Part", "", labels = FALSE), "(blank)")
   expect_identical(
-    capture.output(render_typst_table(d_na, topic_cols = c("Part", "Subject")))[6],
-    "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A, *]),"
+    .typst_topic_line(c("Part", "Subject"), c("", ""), labels = TRUE, missing = c(TRUE, FALSE)),
+    "Part: (missing), Subject: (blank)"
+  )
+  # A missing and an empty value are two groups, and read differently.
+  d <- data.frame(Part = c("A", "A", "A"), Subject = c("", NA, "S1"), value = 1:3)
+  attr(d, "tabtibble_topic_layout") <- "header"
+  out <- capture.output(render_typst_table(d, topic_cols = c("Part", "Subject")))
+  expect_identical(
+    out[6:11],
+    c(
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A, (blank)*]),",
+      "  [1],",
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A, (missing)*]),",
+      "  [2],",
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A, S1*]),",
+      "  [3],"
+    )
+  )
+  d_one <- data.frame(Subject = NA, value = 1)
+  attr(d_one, "tabtibble_topic_layout") <- "header"
+  expect_identical(
+    capture.output(render_typst_table(d_one, topic_cols = "Subject"))[6],
+    "  table.header(level: 2, table.cell(colspan: 1, align: left)[*(missing)*]),"
   )
 })
 
