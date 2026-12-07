@@ -33,8 +33,8 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "    assert(needed <= room + 0.5pt, message: \"tabtibble: a value of the topic column \"",
       "      + repr(tabtibble-topic-names.at(level - 1)) + \" is too tall for the page. A topic value is kept in one\"",
       "      + \" piece: this one needs \" + repr(needed) + \" and the page has \" + repr(room) + \" for it. Shorten\"",
-      "      + \" it, give its table more width, or set the table's tabtibble_topic_layout attribute to\"",
-      "      + \" \\\"header\\\".\")",
+      "      + \" it, give its table more width, or put topic columns in the heading line (the table's\"",
+      "      + \" tabtibble_topic_layout attribute).\")",
       "  }",
       "}))",
       "#let tabtibble-topic-head(level, body) = {",
@@ -42,8 +42,8 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "    let needed = measure(stack(..tabtibble-topic-words.at(level - 1))).width",
       "    assert(needed <= size.width + 0.01pt, message: \"tabtibble: the topic column \"",
       "      + repr(tabtibble-topic-names.at(level - 1)) + \" is narrower than its longest word, which needs \"",
-      "      + repr(needed) + \" of \" + repr(size.width) + \". Give its table more width, or set the table's\"",
-      "      + \" tabtibble_topic_layout attribute to \\\"header\\\".\")",
+      "      + repr(needed) + \" of \" + repr(size.width) + \". Give its table more width, or put topic columns in\"",
+      "      + \" the heading line (the table's tabtibble_topic_layout attribute).\")",
       "  }))",
       "  body",
       "}",
@@ -198,44 +198,239 @@ test_that("render_typst_table marks a repeated topic value with tabtibble_topic_
   expect_identical(capture.output(render_typst_table(d, topic_cols = "subject"))[2], "#let tabtibble-topic-continued = []")
 })
 
-test_that("resolve_typst_topic_continued takes a single string, and only for the column layout", {
+test_that("resolve_typst_topic_continued takes a single string, and only with a topic column shown as a column", {
   expect_identical(resolve_typst_topic_continued(NULL), "")
   expect_identical(resolve_typst_topic_continued(NULL, "header"), "")
   expect_identical(resolve_typst_topic_continued("(cont.)"), "(cont.)")
+  expect_identical(resolve_typst_topic_continued("(cont.)", c("header", "column")), "(cont.)")
+  # A table without topic columns has nothing to mark, and nothing to refuse.
+  expect_identical(resolve_typst_topic_continued("(cont.)", character(0)), "(cont.)")
   for (bad in list(1, NA_character_, c("a", "b"), character(0), TRUE)) {
     expect_error(resolve_typst_topic_continued(bad), regexp = "`tabtibble_topic_continued` must be a single string")
   }
   expect_error(
-    resolve_typst_topic_continued("(continued)", "header"),
-    regexp = "`tabtibble_topic_continued` needs `tabtibble_topic_layout = \"column\"`"
+    resolve_typst_topic_continued("(continued)", c("header", "header")),
+    regexp = "`tabtibble_topic_continued` needs a topic column shown as a column"
   )
   d <- data.frame(subject = "S1", value = 1)
   attr(d, "tabtibble_topic_layout") <- "header"
   attr(d, "tabtibble_topic_continued") <- "(continued)"
-  expect_error(render_typst_table(d, topic_cols = "subject"), regexp = "a repeated topic header line cannot be marked")
+  expect_error(render_typst_table(d, topic_cols = "subject"), regexp = "a repeated topic heading line cannot be marked")
 })
 
-test_that("resolve_typst_topic_layout takes \"column\" (the default) or \"header\"", {
-  expect_identical(resolve_typst_topic_layout(NULL), "column")
-  expect_identical(resolve_typst_topic_layout("column"), "column")
-  expect_identical(resolve_typst_topic_layout("header"), "header")
-  d <- data.frame(subject = "S1", value = 1)
-  for (bad in list("row", 1, NA_character_, c("column", "header"), character(0), TRUE)) {
-    expect_error(resolve_typst_topic_layout(bad), regexp = "`tabtibble_topic_layout` must be \"column\" or \"header\"")
+test_that("resolve_typst_topic_layout gives each topic column \"column\" (the default) or \"header\"", {
+  topics <- c("Part", "Treatment", "Subject")
+  expect_identical(resolve_typst_topic_layout(NULL, topics), c("column", "column", "column"))
+  # One value is for every topic column.
+  expect_identical(resolve_typst_topic_layout("column", topics), c("column", "column", "column"))
+  expect_identical(resolve_typst_topic_layout("header", topics), c("header", "header", "header"))
+  # One value for each, in the topic columns' order or named by them.
+  expect_identical(resolve_typst_topic_layout(c("header", "column", "column"), topics), c("header", "column", "column"))
+  expect_identical(
+    resolve_typst_topic_layout(c(Subject = "column", Part = "header", Treatment = "header"), topics),
+    c("header", "header", "column")
+  )
+  expect_identical(resolve_typst_topic_layout(c(Subject = "header"), "Subject"), "header")
+  # A table without topic columns has none to place.
+  expect_identical(resolve_typst_topic_layout(NULL), character(0))
+  expect_identical(resolve_typst_topic_layout("header"), character(0))
+})
+
+test_that("resolve_typst_topic_layout refuses values that are not a layout, or not one for each topic column", {
+  topics <- c("Part", "Subject")
+  d <- data.frame(Part = "A", Subject = "S1", value = 1)
+  for (bad in list("row", 1, NA_character_, c("column", NA), character(0), TRUE, c("header", "row"))) {
+    expect_error(
+      resolve_typst_topic_layout(bad, topics),
+      regexp = "`tabtibble_topic_layout` must be \"column\" or \"header\", once for all the topic columns or once for each"
+    )
     attr(d, "tabtibble_topic_layout") <- bad
     expect_error(
-      render_typst_table(d, topic_cols = "subject"),
+      render_typst_table(d, topic_cols = topics),
       regexp = "`tabtibble_topic_layout` must be \"column\" or \"header\""
     )
   }
+  expect_error(
+    resolve_typst_topic_layout(c("header", "column", "column"), topics),
+    regexp = "must be a single value, or one value for each of the 2 topic column\\(s\\), named or in their order"
+  )
+  expect_error(
+    resolve_typst_topic_layout(c("header", "column"), character(0)),
+    regexp = "one value for each of the 0 topic column\\(s\\)"
+  )
+  expect_error(
+    resolve_typst_topic_layout(c(Part = "header", "column"), topics),
+    regexp = "`tabtibble_topic_layout` must name every value or none of them"
+  )
+  expect_error(
+    resolve_typst_topic_layout(c(Part = "header", Part = "column"), topics),
+    regexp = "`tabtibble_topic_layout` names column\\(s\\) more than once: 'Part'"
+  )
+  expect_error(
+    resolve_typst_topic_layout(c(Part = "header", value = "column"), topics),
+    regexp = "`tabtibble_topic_layout` names column\\(s\\) that are not topic columns: 'value'"
+  )
+  expect_error(
+    resolve_typst_topic_layout(c(Part = "header"), topics),
+    regexp = "`tabtibble_topic_layout` is missing an entry for topic column\\(s\\): 'Subject'"
+  )
 })
 
-test_that("the header topic layout needs a column that is not a topic column", {
+test_that("only the outermost topic columns can be in the heading line", {
+  topics <- c("Part", "Treatment", "Subject")
+  expect_error(
+    resolve_typst_topic_layout(c("column", "header", "column"), topics),
+    regexp = paste0(
+      "`tabtibble_topic_layout` puts the topic column 'Treatment' in the heading line and 'Part', which is ",
+      "outside it, in a column: only the outermost topic columns can be in the heading line"
+    )
+  )
+  expect_error(
+    resolve_typst_topic_layout(c(Subject = "header", Part = "header", Treatment = "column"), topics),
+    regexp = "puts the topic column 'Subject' in the heading line and 'Treatment', which is outside it, in a column"
+  )
+  d <- data.frame(Part = "A", Subject = "S1", value = 1)
+  attr(d, "tabtibble_topic_layout") <- c("column", "header")
+  expect_error(
+    render_typst_table(d, topic_cols = c("Part", "Subject")),
+    regexp = "\\(\"header\" values first, then \"column\"\\)"
+  )
+})
+
+test_that("a heading line needs a column under it", {
   d <- data.frame(part = "A", subject = "S1")
   attr(d, "tabtibble_topic_layout") <- "header"
   expect_error(
     render_typst_table(d, topic_cols = c("part", "subject")),
     regexp = "`tabtibble_topic_layout = \"header\"` needs at least one column that is not a topic column"
+  )
+  # A topic column shown as a column is one.
+  attr(d, "tabtibble_topic_layout") <- c("header", "column")
+  expect_identical(
+    table_source(capture.output(render_typst_table(d, topic_cols = c("part", "subject")))),
+    c(
+      "#table(",
+      "  columns: 1,",
+      "  align: (left,),",
+      "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], table.hline(),),",
+      "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A*]),",
+      "  tabtibble-topic-first(1)[S1],",
+      "  table.hline(),",
+      ")",
+      "```"
+    )
+  )
+})
+
+test_that("render_typst_table puts one topic column in the heading line over one topic column", {
+  d <- data.frame(
+    Part = c("P1", "P1", "P1", "P2"),
+    Subject = c("S1", "S1", "S2", "S2"),
+    value = 1:4
+  )
+  attr(d, "tabtibble_topic_layout") <- c("header", "column")
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  out <- capture.output(render_typst_table(d, topic_cols = c("Part", "Subject")))
+  # The functions are those of the one topic column that is a column.
+  defs <- .typst_topic_column_defs("", "Subject", "([S1], [S2],)")
+  expect_identical(out[1 + seq_along(defs)], defs)
+  # Subject S2 starts a group again under the heading line of P2, although
+  # its value is that of the row above.
+  expect_identical(
+    table_source(out),
+    c(
+      "#table(",
+      "  columns: 2,",
+      "  align: (left, right,),",
+      "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1*]),",
+      "  tabtibble-topic-first(1)[S1], [1],",
+      "  tabtibble-topic-more(1)[S1], [2],",
+      "  tabtibble-topic-first(1)[S2], [3],",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P2*]),",
+      "  tabtibble-topic-first(1)[S2], [4],",
+      "  table.hline(),",
+      ")",
+      "```"
+    )
+  )
+  # Named by topic column, in any order, it is the same table.
+  attr(d, "tabtibble_topic_layout") <- c(Subject = "column", Part = "header")
+  expect_identical(capture.output(render_typst_table(d, topic_cols = c("Part", "Subject"))), out)
+})
+
+test_that("render_typst_table puts one topic column in the heading line over two topic columns", {
+  d <- data.frame(
+    Part = c("P1", "P1", "P1", "P2"),
+    Treatment = c("10 mg", "10 mg", "20 mg", "10 mg"),
+    Subject = c("S1", "S1", "S1", "S1"),
+    Parameter = c("cmax", "tmax", "cmax", "cmax"),
+    value = 1:4
+  )
+  attr(d, "tabtibble_topic_layout") <- c("header", "column", "column")
+  attr(d, "tabtibble_header_cols") <- 1
+  attr(d, "tabtibble_widths") <- c(Parameter = "3cm", value = "auto")
+  out <- capture.output(render_typst_table(d, topic_cols = c("Part", "Treatment", "Subject")))
+  defs <- .typst_topic_column_defs("", c("Treatment", "Subject"), c("([10], [mg], [20],)", "([S1],)"))
+  expect_identical(out[1 + seq_along(defs)], defs)
+  # The widths and the row-header rule count from after the two topic
+  # columns that are columns; the heading line spans all four columns.
+  expect_identical(
+    table_source(out),
+    c(
+      "#table(",
+      "  columns: (auto, auto, 3cm, auto,),",
+      "  align: (left, left, left, right,),",
+      "  table.vline(x: 3),",
+      paste0(
+        "  table.header(repeat: true, tabtibble-topic-head(1)[*Treatment*], tabtibble-topic-head(2)[*Subject*], ",
+        "[*Parameter*], [*value*], table.hline(),),"
+      ),
+      "  table.header(level: 2, table.cell(colspan: 4, align: left)[*P1*]),",
+      "  tabtibble-topic-first(1)[10 mg], tabtibble-topic-first(2)[S1], [cmax], [1],",
+      "  tabtibble-topic-more(1)[10 mg], tabtibble-topic-more(2)[S1], [tmax], [2],",
+      "  tabtibble-topic-first(1)[20 mg], tabtibble-topic-first(2)[S1], [cmax], [3],",
+      "  table.header(level: 2, table.cell(colspan: 4, align: left)[*P2*]),",
+      "  tabtibble-topic-first(1)[10 mg], tabtibble-topic-first(2)[S1], [cmax], [4],",
+      "  table.hline(),",
+      ")",
+      "```"
+    )
+  )
+})
+
+test_that("render_typst_table puts two topic columns in the heading line over one topic column", {
+  d <- data.frame(
+    Part = c("P1", "P1", "P1", "P2"),
+    Treatment = c("10 mg", "10 mg", "20 mg", "10 mg"),
+    Subject = c("S1", "S1", "S1", NA),
+    value = 1:4
+  )
+  attr(d, "tabtibble_topic_layout") <- c("header", "header", "column")
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  out <- capture.output(render_typst_table(d, topic_cols = c("Part", "Treatment", "Subject")))
+  defs <- .typst_topic_column_defs("", "Subject", "([S1],)")
+  expect_identical(out[1 + seq_along(defs)], defs)
+  # A new line where the treatment changes within a part, and where the
+  # part changes with the same treatment.
+  expect_identical(
+    table_source(out),
+    c(
+      "#table(",
+      "  columns: 2,",
+      "  align: (left, right,),",
+      "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1, Treatment: 10 mg*]),",
+      "  tabtibble-topic-first(1)[S1], [1],",
+      "  tabtibble-topic-more(1)[S1], [2],",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1, Treatment: 20 mg*]),",
+      "  tabtibble-topic-first(1)[S1], [3],",
+      "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P2, Treatment: 10 mg*]),",
+      "  tabtibble-topic-first(1)[], [4],",
+      "  table.hline(),",
+      ")",
+      "```"
+    )
   )
 })
 

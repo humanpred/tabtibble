@@ -93,8 +93,8 @@
     "    assert(needed <= room + 0.5pt, message: \"tabtibble: a value of the topic column \"",
     "      + repr(tabtibble-topic-names.at(level - 1)) + \" is too tall for the page. A topic value is kept in one\"",
     "      + \" piece: this one needs \" + repr(needed) + \" and the page has \" + repr(room) + \" for it. Shorten\"",
-    "      + \" it, give its table more width, or set the table's tabtibble_topic_layout attribute to\"",
-    "      + \" \\\"header\\\".\")",
+    "      + \" it, give its table more width, or put topic columns in the heading line (the table's\"",
+    "      + \" tabtibble_topic_layout attribute).\")",
     "  }",
     "}))",
     "#let tabtibble-topic-head(level, body) = {",
@@ -102,8 +102,8 @@
     "    let needed = measure(stack(..tabtibble-topic-words.at(level - 1))).width",
     "    assert(needed <= size.width + 0.01pt, message: \"tabtibble: the topic column \"",
     "      + repr(tabtibble-topic-names.at(level - 1)) + \" is narrower than its longest word, which needs \"",
-    "      + repr(needed) + \" of \" + repr(size.width) + \". Give its table more width, or set the table's\"",
-    "      + \" tabtibble_topic_layout attribute to \\\"header\\\".\")",
+    "      + repr(needed) + \" of \" + repr(size.width) + \". Give its table more width, or put topic columns in\"",
+    "      + \" the heading line (the table's tabtibble_topic_layout attribute).\")",
     "  }))",
     "  body",
     "}",
@@ -362,21 +362,89 @@ resolve_typst_topic_labels <- function(topic_labels = NULL) {
   topic_labels
 }
 
-#' Resolve how a table shows its topic columns
+#' Resolve where a table shows each of its topic columns
 #'
-#' @param topic_layout `NULL` (the default, `"column"`), or the
-#'   `"tabtibble_topic_layout"` attribute: `"column"` or `"header"`; see
-#'   `render_typst_table()`.
-#' @returns `"column"` or `"header"`.
+#' @param topic_layout `NULL` (every topic column a column), or the
+#'   `"tabtibble_topic_layout"` attribute: `"column"` or `"header"`, either a
+#'   single value for all the topic columns or one value for each, named by
+#'   topic column or in their order. The `"header"` columns must be the
+#'   outermost ones; see `render_typst_table()`.
+#' @param topic_cols The topic columns, outer to inner.
+#' @returns A character vector of `"column"` and `"header"`, one for each
+#'   topic column, the `"header"` values first.
 #' @keywords internal
-resolve_typst_topic_layout <- function(topic_layout = NULL) {
+resolve_typst_topic_layout <- function(topic_layout = NULL, topic_cols = character(0)) {
+  n_topic <- length(topic_cols)
   if (is.null(topic_layout)) {
-    return("column")
+    return(rep("column", n_topic))
   }
-  ok <- is.character(topic_layout) && length(topic_layout) == 1 && !is.na(topic_layout) &&
-    topic_layout %in% c("column", "header")
+  ok <- is.character(topic_layout) && length(topic_layout) > 0 && !anyNA(topic_layout) &&
+    all(topic_layout %in% c("column", "header"))
   if (!ok) {
-    stop("`tabtibble_topic_layout` must be \"column\" or \"header\".", call. = FALSE)
+    stop(
+      "`tabtibble_topic_layout` must be \"column\" or \"header\", once for all the topic columns or once for each.",
+      call. = FALSE
+    )
+  }
+  layout_names <- names(topic_layout)
+  if (!is.null(layout_names)) {
+    if (any(is.na(layout_names) | !nzchar(layout_names))) {
+      stop("`tabtibble_topic_layout` must name every value or none of them.", call. = FALSE)
+    }
+    dup <- unique(layout_names[duplicated(layout_names)])
+    if (length(dup) > 0) {
+      stop(
+        sprintf("`tabtibble_topic_layout` names column(s) more than once: %s", paste(sQuote(dup), collapse = ", ")),
+        call. = FALSE
+      )
+    }
+    unknown <- setdiff(layout_names, topic_cols)
+    if (length(unknown) > 0) {
+      stop(
+        sprintf(
+          "`tabtibble_topic_layout` names column(s) that are not topic columns: %s",
+          paste(sQuote(unknown), collapse = ", ")
+        ),
+        call. = FALSE
+      )
+    }
+    missing_cols <- setdiff(topic_cols, layout_names)
+    if (length(missing_cols) > 0) {
+      stop(
+        sprintf(
+          "`tabtibble_topic_layout` is missing an entry for topic column(s): %s",
+          paste(sQuote(missing_cols), collapse = ", ")
+        ),
+        call. = FALSE
+      )
+    }
+    topic_layout <- unname(topic_layout[topic_cols])
+  } else if (length(topic_layout) == 1) {
+    topic_layout <- rep(topic_layout, n_topic)
+  } else if (length(topic_layout) != n_topic) {
+    stop(
+      sprintf(
+        "`tabtibble_topic_layout` must be a single value, or one value for each of the %d topic column(s), named or in their order.",
+        n_topic
+      ),
+      call. = FALSE
+    )
+  }
+  in_line <- topic_layout == "header"
+  # A topic column in the heading line under one that is a column.
+  misplaced <- which(in_line[-1] & !in_line[-n_topic]) + 1L
+  if (length(misplaced) > 0) {
+    stop(
+      sprintf(
+        paste(
+          "`tabtibble_topic_layout` puts the topic column %s in the heading line and %s, which is outside it, in a",
+          "column: only the outermost topic columns can be in the heading line (\"header\" values first, then",
+          "\"column\")."
+        ),
+        sQuote(topic_cols[[misplaced[[1]]]]), sQuote(topic_cols[[misplaced[[1]] - 1L]])
+      ),
+      call. = FALSE
+    )
   }
   topic_layout
 }
@@ -387,8 +455,8 @@ resolve_typst_topic_layout <- function(topic_layout = NULL) {
 #'   `"tabtibble_topic_continued"` attribute: a single string, such as
 #'   `"(continued)"`.
 #' @param topic_layout The table's topic layout, from
-#'   `resolve_typst_topic_layout()`. Only `"column"` can mark a repeated
-#'   value: in the `"header"` layout Typst repeats the topic line itself.
+#'   `resolve_typst_topic_layout()`. Only a topic column shown as a column
+#'   can mark a repeated value: Typst repeats the heading line itself.
 #' @returns The mark, escaped for Typst, or `""` for none.
 #' @keywords internal
 resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout = "column") {
@@ -398,9 +466,9 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
   if (!is.character(topic_continued) || length(topic_continued) != 1 || is.na(topic_continued)) {
     stop("`tabtibble_topic_continued` must be a single string.", call. = FALSE)
   }
-  if (!identical(topic_layout, "column")) {
+  if (length(topic_layout) > 0 && !any(topic_layout == "column")) {
     stop(
-      "`tabtibble_topic_continued` needs `tabtibble_topic_layout = \"column\"`: a repeated topic header line cannot be marked.",
+      "`tabtibble_topic_continued` needs a topic column shown as a column: a repeated topic heading line cannot be marked.",
       call. = FALSE
     )
   }
@@ -420,10 +488,11 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #' When `topic_cols` is non-empty, the values of those columns are printed
 #' once for each group of rows that shares them, and again at the top of
 #' each page the group continues onto; `x` must already be sorted by
-#' `topic_cols` (`new_tab_tibble()` checks this). The
-#' `"tabtibble_topic_layout"` attribute of `x` chooses where:
+#' `topic_cols` (`new_tab_tibble()` checks this). A topic column is shown in
+#' one of two places, and the `"tabtibble_topic_layout"` attribute of `x`
+#' says which, for all the topic columns at once or for each:
 #'
-#' * `"column"` (the default) keeps each topic column as a column, at the
+#' * `"column"` (the default) keeps the topic column as a column, at the
 #'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
 #'   value is printed in the first row of its group, and in the first row of
 #'   each page (or page column) the group continues onto, and nowhere else.
@@ -436,17 +505,33 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #'   page. The table is refused, with a Typst compile error that says so,
 #'   when a topic value is taller than a page has room for, or when a topic
 #'   column is narrower than the longest word of its values or of the mark:
-#'   give the table more width, shorten the values, or use `"header"`.
-#' * `"header"` writes the values on one line above the group's rows, outer
-#'   to inner, separated by ", " and left-aligned, as a repeating header row
-#'   (`table.header(level = 2, ...)`) spanning the data columns. The topic
-#'   columns take no width of their own, and the table needs at least one
-#'   column that is not a topic column. A value with nothing to show is
-#'   written "(missing)" when it is missing and "(blank)" when it is empty,
-#'   as an empty place in a line says nothing (in a column, an empty cell
-#'   does). A topic header is never left alone at the bottom of a page --
-#'   Typst keeps a `table.header` row with at least the row after it,
-#'   verified against a render long enough to force the break.
+#'   give the table more width, shorten the values, or move topic columns to
+#'   the heading line.
+#' * `"header"` puts the topic column in the heading line: one line above
+#'   the group's rows with the values of all the topic columns that are in
+#'   it, outer to inner, separated by ", " and left-aligned, as a repeating
+#'   header row (`table.header(level = 2, ...)`) spanning the table's
+#'   columns. These topic columns take no width of their own. A value with
+#'   nothing to show is written "(missing)" when it is missing and "(blank)"
+#'   when it is empty, as an empty place in a line says nothing (in a
+#'   column, an empty cell does). A heading line is never left alone at the
+#'   bottom of a page -- Typst keeps a `table.header` row with at least the
+#'   row after it, verified against a render long enough to force the break.
+#'
+#' The three forms this gives:
+#'
+#' * every topic column a column: `"column"`, or no attribute;
+#' * every topic column in the heading line: `"header"`. The table then
+#'   needs at least one column that is not a topic column;
+#' * the outermost topic columns in the heading line and the others as
+#'   columns, for a table too wide to give every topic column a column: one
+#'   value for each topic column, in their order or named by them, such as
+#'   `c("header", "column")` or `c(Part = "header", Subject = "column")`.
+#'   Only the outermost topic columns can be in the heading line (the
+#'   `"header"` values come first); anything else is an error. Under each
+#'   new heading line the columns' groups start again, and on a page the
+#'   table continues onto both the heading line and the columns' values are
+#'   repeated.
 #'
 #' Other attributes of `x` adjust the table. Those for columns are for the
 #' data columns (the columns not in `topic_cols`):
@@ -456,11 +541,11 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #' * `"tabtibble_header_cols"`: the number of leading data columns that
 #'   label their rows; a vertical rule (`table.vline()`) separates them from
 #'   the other columns.
-#' * `"tabtibble_topic_labels"`: `TRUE` for the `"header"` layout to show
-#'   each topic value as "<column name>: <value>" instead of the value
-#'   alone, so a topic line says what it is ("Part: A, Subject: S001" rather
-#'   than "A, S001"). The `"column"` layout names each topic column in the
-#'   column header and does not read it.
+#' * `"tabtibble_topic_labels"`: `TRUE` for the heading line to show each
+#'   topic value as "<column name>: <value>" instead of the value alone, so
+#'   the line says what it is ("Part: A, Subject: S001" rather than
+#'   "A, S001"). A topic column shown as a column is named in the column
+#'   header and does not read it.
 #' * `"tabtibble_typst_raw"`: the names of data columns whose cells are
 #'   already Typst markup (for example `$r^2$`); they are written as given,
 #'   not escaped, so the caller escapes any literal text in them. The other
@@ -468,8 +553,8 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #'   markdown fallback outside Quarto) a raw column is escaped like any
 #'   other and its markup shows literally.
 #'
-#' Column names, in the column header and in topic headers, are escaped like
-#' cell text.
+#' Column names, in the column header and in the heading line, are escaped
+#' like cell text.
 #'
 #' @param x A data.frame.
 #' @param topic_cols Character vector of column names (outer to inner) whose
@@ -486,18 +571,17 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
     raw_cols <- character(0)
   }
   topic_labels <- resolve_typst_topic_labels(attr(x, "tabtibble_topic_labels", exact = TRUE))
-  topic_layout <- resolve_typst_topic_layout(attr(x, "tabtibble_topic_layout", exact = TRUE))
+  topic_layout <- resolve_typst_topic_layout(attr(x, "tabtibble_topic_layout", exact = TRUE), topic_cols)
   topic_continued <- resolve_typst_topic_continued(attr(x, "tabtibble_topic_continued", exact = TRUE), topic_layout)
   n_topic <- length(topic_cols)
-  in_columns <- identical(topic_layout, "column")
   # The topic columns written in the heading line, and those written as
   # columns before the data columns.
-  line_cols <- if (in_columns) character(0) else topic_cols
-  lead_cols <- setdiff(topic_cols, line_cols)
+  line_cols <- topic_cols[topic_layout == "header"]
+  lead_cols <- topic_cols[topic_layout == "column"]
   n_line <- length(line_cols)
   n_lead <- length(lead_cols)
   data_cols <- setdiff(names(x), topic_cols)
-  if (!in_columns && n_topic > 0 && length(data_cols) == 0) {
+  if (n_line > 0 && n_lead + length(data_cols) == 0) {
     stop(
       "`tabtibble_topic_layout = \"header\"` needs at least one column that is not a topic column.",
       call. = FALSE

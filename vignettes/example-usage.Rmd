@@ -160,6 +160,37 @@ attr(conc_header, "tabtibble_topic_continued") <- NULL
 attr(conc_header, "tabtibble_topic_layout") <- "header"
 ```
 
+A table with several topic columns can do both: when there is not room to
+give every topic column a column, put the outermost ones in the heading
+line and keep the others as columns. Give `tabtibble_topic_layout` one
+value for each topic column, in their order or named by them. Here the part
+is in the heading line ("part: A") and the subject stays a column; under
+each new part the subjects start again, and on a page the table continues
+onto both the heading line and the subject are repeated:
+
+```{r topic-mixed-example}
+conc_parts <-
+  tibble::tibble(
+    part    = rep(c("A", "B"), each = 6),
+    subject = rep(rep(c("S001", "S002"), each = 3), times = 2),
+    time    = rep(0:2, times = 4),
+    conc    = c(0, 5.1, 4.3, 0, 6.0, 5.2, 0, 4.8, 4.1, 0, 5.5, 5.0)
+  )
+attr(conc_parts, "tabtibble_topic_layout") <- c(part = "header", subject = "column")
+attr(conc_parts, "tabtibble_topic_labels") <- TRUE
+
+d_tab_parts <-
+  tibble::tibble(
+    table      = list(conc_parts),
+    caption    = "Concentrations by part and subject",
+    topic_cols = list(c("part", "subject"))
+  ) %>%
+  new_tab_tibble()
+```
+
+Only the outermost topic columns can be in the heading line: `c("column",
+"header")` is an error.
+
 Without `topic_cols`, the `"typst"` backend is an ordinary table whose
 column header repeats on every page. The other backends ignore
 `topic_cols` gracefully: the named columns stay as ordinary columns, so

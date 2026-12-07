@@ -1,5 +1,15 @@
 # tabtibble 0.0.2.9001
 
+* A table too wide to give every topic column a column can put its
+  outermost topic columns in the heading line and keep the others as
+  columns: `tabtibble_topic_layout` takes one value for each topic column,
+  in their order or named by them, such as `c("header", "column")` or
+  `c(Part = "header", Subject = "column")`. The heading line ("Part: P1")
+  repeats at the top of every page the group continues onto, as do the
+  values of the columns under it, and under each new heading line the
+  columns' groups start again. A single `"column"` or `"header"` still
+  places every topic column. Only the outermost topic columns can be in the
+  heading line; any other choice is an error.
 * A topic header line writes a value with nothing to show as "(missing)"
   when it is missing and "(blank)" when it is empty ("Part: A, Subject:
   (missing)"). Before, the place was left empty (", c"), and a line of only

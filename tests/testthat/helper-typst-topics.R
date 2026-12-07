@@ -75,8 +75,7 @@ topic_segments <- function(pages, d, column_breaks = numeric(0)) {
 #   first row of the page it is followed by the mark, unless that row
 #   starts the group;
 # * the topic columns in the heading line have one line above the row that
-#   starts their group and above the first row of the page, there followed
-#   by the mark unless that row starts the group.
+#   starts their group and above the first row of the page.
 #
 # @param pages `pdftools::pdf_data()` of the PDF.
 # @param d The table, with its `id` column last.
@@ -107,7 +106,7 @@ expect_topic_lines <- function(pages, d, topic_cols, continued, heading = 0L, la
         if (labels) {
           values <- paste0(topic_cols[in_line], ": ", values)
         }
-        expected[[length(expected) + 1]] <- c(topic_words(paste(values, collapse = ", ")), if (!starts[i, heading]) mark)
+        expected[[length(expected) + 1]] <- topic_words(paste(values, collapse = ", "))
       }
       line <- character(0)
       for (lvl in in_columns) {

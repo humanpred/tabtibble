@@ -168,7 +168,8 @@ test_that("a topic value too tall for a page is refused with what to do", {
     paste0(
       "^error: assertion failed: tabtibble: a value of the topic column \"Treatment\" is too tall for the page[.] ",
       "A topic value is kept in one piece: this one needs [0-9.]+pt and the page has [0-9.]+pt for it[.] ",
-      "Shorten it, give its table more width, or set the table's tabtibble_topic_layout attribute to \"header\"[.]$"
+      "Shorten it, give its table more width, or put topic columns in the heading line [(]the table's ",
+      "tabtibble_topic_layout attribute[)][.]$"
     )
   )
   expect_false(any(grepl("warning", compiled$output, fixed = TRUE)))
@@ -195,8 +196,8 @@ test_that("a topic column narrower than a word of its values is refused with wha
     compiled$output[[1]],
     paste0(
       "^error: assertion failed: tabtibble: the topic column \"Treatment\" is narrower than its longest word, ",
-      "which needs [0-9.]+pt of [0-9.]+pt\\. Give its table more width, or set the table's ",
-      "tabtibble_topic_layout attribute to \"header\"\\.$"
+      "which needs [0-9.]+pt of [0-9.]+pt[.] Give its table more width, or put topic columns in the heading line ",
+      "[(]the table's tabtibble_topic_layout attribute[)][.]$"
     )
   )
   # With room for the word, the value wraps between its words and is right.
@@ -357,4 +358,65 @@ test_that("a topic header line names a missing and an empty value, and compiles 
   attr(d, "tabtibble_topic_labels") <- TRUE
   pages <- compile_typst_table(d, c("Part", "Subject"), page = seven_row_page)
   expect_topic_lines(pages, d, c("Part", "Subject"), continued = "", heading = 2L, labels = TRUE)
+})
+
+# A table of one-line rows with three topic columns: two parts, each with
+# two treatments, each with subjects of five or six rows.
+part_treatment_subject <- function() {
+  sizes <- c(5, 6, 5, 6, 5, 6, 5)
+  data.frame(
+    Part = rep(c("P1", "P2"), times = c(22, 16)),
+    Treatment = rep(c("10mg", "20mg", "10mg", "20mg"), times = c(11, 11, 11, 5)),
+    Subject = rep(sprintf("S%02d", c(1, 2, 1, 2, 1, 2, 1)), times = sizes),
+    time = sprintf("t%d", sequence(sizes)),
+    id = sprintf("r%03d", seq_len(sum(sizes)))
+  )
+}
+
+test_that("one topic column in the heading line and two as columns repeat together on a new page", {
+  skip_typst_compile_tests()
+  d <- part_treatment_subject()
+  attr(d, "tabtibble_topic_layout") <- c("header", "column", "column")
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  attr(d, "tabtibble_topic_continued") <- "(continued)"
+  pages <- compile_typst_table(d, c("Part", "Treatment", "Subject"), page = seven_row_page)
+  rows_per_page <- expect_topic_lines(
+    pages, d, c("Part", "Treatment", "Subject"), continued = "(continued)", heading = 1L, labels = TRUE
+  )
+  expect_gt(length(pages), 5)
+  expect_gt(min(rows_per_page[-length(rows_per_page)]), 3L)
+  # Page 2, spelled out: the heading line again, and on the first row under
+  # it both columns' values, marked as repeated.
+  lines <- vapply(sort(unique(pages[[2]]$y)), function(y) line_text(pages[[2]], y), character(1))
+  expect_identical(lines[1:3], c("Treatment Subject time id", "Part: P1", "10mg (continued) S02 (continued) t2 r007"))
+  # Where part P2 starts, its line is new and the columns start again:
+  # treatment 10mg and subject S01 are printed although the rows above
+  # them, in P1, have a treatment and a subject too.
+  page <- Filter(function(page) "r023" %in% page$text, pages)[[1]]
+  lines <- vapply(sort(unique(page$y)), function(y) line_text(page, y), character(1))
+  expect_identical(lines[which(lines == "Part: P2") + 1], "10mg S01 t1 r023")
+})
+
+test_that("two topic columns in the heading line and one as a column repeat together on a new page", {
+  skip_typst_compile_tests()
+  d <- part_treatment_subject()
+  attr(d, "tabtibble_topic_layout") <- c(Part = "header", Treatment = "header", Subject = "column")
+  attr(d, "tabtibble_topic_continued") <- "(continued)"
+  pages <- compile_typst_table(d, c("Part", "Treatment", "Subject"), page = seven_row_page)
+  rows_per_page <- expect_topic_lines(pages, d, c("Part", "Treatment", "Subject"), continued = "(continued)", heading = 2L)
+  expect_gt(length(pages), 5)
+  expect_gt(min(rows_per_page[-length(rows_per_page)]), 3L)
+  lines <- vapply(sort(unique(pages[[2]]$y)), function(y) line_text(pages[[2]], y), character(1))
+  expect_identical(lines[1:3], c("Subject time id", "P1, 10mg", "S02 (continued) t2 r007"))
+})
+
+test_that("every topic column in the heading line repeats the line on a new page", {
+  skip_typst_compile_tests()
+  d <- part_treatment_subject()
+  attr(d, "tabtibble_topic_layout") <- "header"
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  pages <- compile_typst_table(d, c("Part", "Treatment", "Subject"), page = seven_row_page)
+  rows_per_page <- expect_topic_lines(pages, d, c("Part", "Treatment", "Subject"), continued = "", heading = 3L, labels = TRUE)
+  expect_gt(length(pages), 5)
+  expect_gt(min(rows_per_page[-length(rows_per_page)]), 3L)
 })
