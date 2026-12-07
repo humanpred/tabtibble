@@ -2,16 +2,16 @@
 % Please edit documentation in R/typst_topic_table.R
 \name{render_typst_table}
 \alias{render_typst_table}
-\title{Render a data.frame as a raw Typst table, with optional repeating topic headers}
+\title{Render a data.frame as a raw Typst table, with optional repeating topic values}
 \usage{
 render_typst_table(x, topic_cols = character(0), ...)
 }
 \arguments{
 \item{x}{A data.frame.}
 
-\item{topic_cols}{Character vector of column names (outer to inner) to
-group into repeating topic headers, or \code{character(0)} (the default)
-for an ordinary table.}
+\item{topic_cols}{Character vector of column names (outer to inner) whose
+values group the rows and repeat on each page, or \code{character(0)} (the
+default) for an ordinary table.}
 
 \item{...}{Unused; present for interface consistency with the other
 backends.}
@@ -26,27 +26,48 @@ containing a \verb{#table(...)} whose column header repeats
 (\verb{table.header(repeat: true, ...)}) on every page the table continues
 onto. A rule (\code{table.hline()}) closes the column header, so it repeats
 with it under the header on every page, and another ends the table: the
-rules frame the data. When \code{topic_cols} is non-empty, each distinct
-combination of topic values is additionally emitted once, as its own
-repeating header row (\code{table.header(level = 2, ...)} for the first topic
-column, \code{level = 3} for the second, and so on) spanning the data columns,
-immediately above its rows; \code{x} must already be sorted by \code{topic_cols}
-(\code{new_tab_tibble()} checks this). A topic header is never left alone at
-the bottom of a page -- Typst keeps a \code{table.header} row with at least the
-row after it, verified against a render long enough to force the break.
-Without \code{topic_cols}, this is an ordinary repeating-header table.
+rules frame the data. Without \code{topic_cols}, this is an ordinary
+repeating-header table.
 }
 \details{
-Attributes of \code{x} adjust the table:
+When \code{topic_cols} is non-empty, the values of those columns are printed
+once for each group of rows that shares them, and again at the top of
+each page the group continues onto; \code{x} must already be sorted by
+\code{topic_cols} (\code{new_tab_tibble()} checks this). The
+\code{"tabtibble_topic_layout"} attribute of \code{x} chooses where:
+\itemize{
+\item \code{"column"} (the default) keeps each topic column as a column, at the
+left of the table and left-aligned, as LaTeX's TopicLongTable does. A
+value is printed in the first row of its group, and in the first row of
+each page (or page column) the group continues onto, and nowhere else.
+The repeated value is the value alone, or the value and a mark when the
+\code{"tabtibble_topic_continued"} attribute gives one (\code{"(continued)"}
+prints "S001 (continued)"); a mark widens the column to fit it. A value
+that wraps to more lines than the rows of its group hold makes the
+group's first and last rows taller.
+\item \code{"header"} writes the values on one line above the group's rows, outer
+to inner, separated by ", " and left-aligned, as a repeating header row
+(\code{table.header(level = 2, ...)}) spanning the data columns. The topic
+columns take no width of their own, and the table needs at least one
+column that is not a topic column. A topic header is never left alone
+at the bottom of a page -- Typst keeps a \code{table.header} row with at
+least the row after it, verified against a render long enough to force
+the break.
+}
+
+Other attributes of \code{x} adjust the table. Those for columns are for the
+data columns (the columns not in \code{topic_cols}):
 \itemize{
 \item \code{"tabtibble_align"}: the column alignment; see \code{resolve_typst_align()}.
 \item \code{"tabtibble_widths"}: the column widths; see \code{resolve_typst_widths()}.
 \item \code{"tabtibble_header_cols"}: the number of leading data columns that
 label their rows; a vertical rule (\code{table.vline()}) separates them from
 the other columns.
-\item \code{"tabtibble_topic_labels"}: \code{TRUE} to show each topic header as
-"\if{html}{\out{<column name>}}: \if{html}{\out{<value>}}" instead of the value alone, so a topic row says
-what it is.
+\item \code{"tabtibble_topic_labels"}: \code{TRUE} for the \code{"header"} layout to show
+each topic value as "\if{html}{\out{<column name>}}: \if{html}{\out{<value>}}" instead of the value
+alone, so a topic line says what it is ("Part: A, Subject: S001" rather
+than "A, S001"). The \code{"column"} layout names each topic column in the
+column header and does not read it.
 \item \code{"tabtibble_typst_raw"}: the names of data columns whose cells are
 already Typst markup (for example \verb{$r^2$}); they are written as given,
 not escaped, so the caller escapes any literal text in them. The other

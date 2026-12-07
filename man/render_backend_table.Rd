@@ -9,9 +9,9 @@ render_backend_table(x, topic_cols = character(0), caption = NULL, ...)
 \arguments{
 \item{x}{A data.frame.}
 
-\item{topic_cols}{Character vector of column names to group into
-repeating topic headers (see \code{render_typst_table()}); only used by the
-\code{"typst"} backend under Quarto. The other backends -- and \code{"typst"}
+\item{topic_cols}{Character vector of column names whose values group the
+rows and repeat on each page (see \code{render_typst_table()}); only used by
+the \code{"typst"} backend under Quarto. The other backends -- and \code{"typst"}
 itself outside Quarto, see below -- ignore it gracefully: the named
 columns stay as ordinary columns, so their values repeat on every row,
 as if \code{topic_cols} had not been set.}
