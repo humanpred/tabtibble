@@ -10,17 +10,23 @@ escape_typst(x)
 \item{x}{A character vector.}
 }
 \value{
-\code{x} with each special character backslash-escaped.
+\code{x} with each special character backslash-escaped, and each line
+end made a space.
 }
 \description{
 Backslash-escapes every character that starts a construct of Typst markup
 -- \verb{* _ # @ $ < > \\ \\} [ ] / = - + ~ ' "\verb{-- and a period that is next to another one or ends a word (the}...\verb{of an ellipsis, and the}1.\verb{of a numbered list), so that a text renders as the characters it is made of: a}//\verb{does not start a comment that swallows the rest of a cell, a leading}-\verb{is not a bullet,}-1.5` keeps its hyphen-minus, and quotes
-stay straight. Whitespace is not covered: Typst markup, like markdown,
-shows a run of spaces or a line break as one space.
+stay straight.
 
 [ ]: R:\%20
 }
 \details{
+Whitespace is the exception: Typst markup, like markdown, shows a run of
+spaces as one space. A line end, with the spaces and line ends around it,
+is written as one space as well, so that a blank line in a text is not a
+paragraph break, which would end the bold text of a column header or of a
+heading line in the middle (an "unclosed delimiter" to Typst).
+
 The same escapes work where the text is embedded in the surrounding
 Quarto/Pandoc markdown (captions) or handed to \code{knitr::kable()} /
 \code{tinytable::tt()}, whose output is itself parsed as markdown or Typst
