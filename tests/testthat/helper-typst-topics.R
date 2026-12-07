@@ -102,7 +102,7 @@ expect_topic_lines <- function(pages, d, topic_cols, continued, heading = 0L, la
       i <- segment$rows[[k]]
       if (heading > 0 && (starts[i, heading] || k == 1)) {
         values <- vapply(topic_cols[in_line], function(col) topic_text(d, col, i), character(1))
-        values[!nzchar(trimws(values))] <- "(blank)"
+        values[!nzchar(gsub("[ 	 ]", "", values))] <- "(blank)"
         values[vapply(topic_cols[in_line], function(col) is.na(d[[col]][i]), logical(1))] <- "(missing)"
         if (labels) {
           values <- paste0(topic_cols[in_line], ": ", values)
@@ -215,4 +215,23 @@ row_places <- function(lines, ids) {
     data.frame(page = rep(p, nrow(rows)), id = rows$text, x = rows$x, y = rows$y)
   })
   do.call(rbind, places)
+}
+
+# A text as a PDF's words give it back: the words, one space between them.
+squish <- function(x) {
+  trimws(gsub("[[:space:]]+", " ", x))
+}
+
+# The text of the line at height `y`, without the words in `drop`.
+line_text <- function(page, y, drop = character(0)) {
+  words <- line_at(page, y)
+  paste(words[!(words %in% drop)], collapse = " ")
+}
+
+# The lines of a page that are neither the column header nor a row: its
+# heading lines, top to bottom.
+heading_lines <- function(page, ids) {
+  heights <- sort(unique(page$y))[-1]
+  lines <- vapply(heights, function(y) line_text(page, y), character(1))
+  lines[!vapply(heights, function(y) any(page$text[page$y == y] %in% ids), logical(1))]
 }

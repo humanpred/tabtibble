@@ -1051,6 +1051,21 @@ test_that("render_typst_table writes one topic header line per group, also when 
   )
 })
 
+test_that("a text with nothing to show is blank, by one definition", {
+  blank <- c("", " ", "	", "
+", " ", "   ", "  ", "​")
+  expect_identical(.typst_is_blank(blank), rep(TRUE, length(blank)))
+  expect_identical(.typst_is_blank(c("a", " a ", " a", "-", "~", ".")), rep(FALSE, 6))
+  expect_identical(.typst_is_blank(character(0)), logical(0))
+  expect_identical(.typst_trim(c(" a b ", " a b ", " ", "")), c("a b", "a b", "", ""))
+  # The heading line, the mark and the caption all ask it: a no-break space
+  # alone is a blank value, no mark, and no caption.
+  expect_identical(.typst_topic_line(c("Part", "Subject"), c(" ", "S1"), labels = FALSE), "(blank), S1")
+  expect_identical(resolve_typst_topic_continued(" "), "")
+  expect_identical(resolve_typst_topic_continued(" more "), "more")
+  expect_null(resolve_typst_caption(" "))
+})
+
 test_that("a topic header line writes a value with nothing to show as (blank), or (missing)", {
   expect_identical(.typst_topic_line(c("Part", "Subject"), c("A", "S1"), labels = FALSE), "A, S1")
   expect_identical(.typst_topic_line(c("Part", "Subject"), c("A", ""), labels = FALSE), "A, (blank)")

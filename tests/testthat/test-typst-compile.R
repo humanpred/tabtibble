@@ -321,17 +321,6 @@ markup_triggers <- c(
   "a\nb", "a\n\nb", "a\n \nb", "a \r\n\r\n b"
 )
 
-# A text as a PDF's words give it back: the words, one space between them.
-squish <- function(x) {
-  trimws(gsub("[[:space:]]+", " ", x))
-}
-
-# The text of the line at height `y`, without the words in `drop`.
-line_text <- function(page, y, drop = character(0)) {
-  words <- line_at(page, y)
-  paste(words[!(words %in% drop)], collapse = " ")
-}
-
 # What each text is shown as: its words, one space apart.
 markup_shown <- squish(markup_triggers)
 
@@ -430,6 +419,16 @@ test_that("the continuation mark shows every text as the characters given", {
   expect_identical(shown, markup_shown)
 })
 
+test_that("a heading line names a value of only a no-break space as blank", {
+  skip_typst_compile_tests()
+  d <- subject_groups(c(3, 3, 3))
+  d$Subject <- rep(c("S01", " ", "S03"), each = 3)
+  attr(d, "tabtibble_topic_layout") <- "header"
+  pages <- compile_typst_table(d, "Subject", page = "#set page(width: 14cm, height: 12cm, margin: 0.8cm)")
+  expect_topic_lines(pages, d, "Subject", continued = "(continued)", heading = 1L)
+  expect_identical(heading_lines(pages[[1]], d$id), c("S01", "(blank)", "S03"))
+})
+
 test_that("a topic header line names a missing and an empty value, and compiles without a warning", {
   skip_typst_compile_tests()
   d <- data.frame(
@@ -515,14 +514,6 @@ test_that("every topic column in the heading line repeats the line on a new page
   expect_gt(length(pages), 5)
   expect_gt(min(rows_per_page[-length(rows_per_page)]), 3L)
 })
-
-# The lines of a page that are neither the column header nor a row: its
-# heading lines, top to bottom.
-heading_lines <- function(page, ids) {
-  heights <- sort(unique(page$y))[-1]
-  lines <- vapply(heights, function(y) line_text(page, y), character(1))
-  lines[!vapply(heights, function(y) any(page$text[page$y == y] %in% ids), logical(1))]
-}
 
 test_that("a heading line has no mark where its group starts and the mark once on each page it is repeated on", {
   skip_typst_compile_tests()

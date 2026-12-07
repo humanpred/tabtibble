@@ -272,12 +272,36 @@
 # @returns A single string of Typst markup.
 # @keywords internal
 .typst_topic_line <- function(names, values, labels, missing = rep(FALSE, length(values))) {
-  values[!nzchar(trimws(values))] <- "(blank)"
+  values[.typst_is_blank(values)] <- "(blank)"
   values[missing] <- "(missing)"
   if (labels) {
     values <- paste0(names, ": ", values)
   }
   paste(values, collapse = ", ")
+}
+
+# The characters that show nothing: spaces of every kind (the no-break
+# space among them, which `trimws()` leaves), line ends, and the control
+# and format characters, such as a zero-width space. One definition, for
+# every place that asks whether a text has anything to show.
+.typst_blank_chars <- "[\\s\\p{Z}\\p{Cc}\\p{Cf}]"
+
+# Whether texts have nothing to show: no character, or only blank ones.
+#
+# @param x A character vector, without missing values.
+# @returns A logical vector.
+# @keywords internal
+.typst_is_blank <- function(x) {
+  !nzchar(.typst_trim(x))
+}
+
+# Texts without the blank characters at their start and end.
+#
+# @param x A character vector.
+# @returns `x`, each element trimmed.
+# @keywords internal
+.typst_trim <- function(x) {
+  gsub(sprintf("^%s+|%s+$", .typst_blank_chars, .typst_blank_chars), "", x, perl = TRUE)
 }
 
 # A Typst string literal.
@@ -553,7 +577,7 @@ resolve_typst_topic_continued <- function(topic_continued = NULL) {
   if (!is.character(topic_continued) || length(topic_continued) != 1 || is.na(topic_continued)) {
     stop("`tabtibble_topic_continued` must be a single string (\"\" for no mark).", call. = FALSE)
   }
-  escape_typst(trimws(topic_continued))
+  escape_typst(.typst_trim(topic_continued))
 }
 
 #' Resolve the caption that names a table in its compile errors
@@ -570,7 +594,7 @@ resolve_typst_caption <- function(caption = NULL) {
   if (length(caption) != 1) {
     stop("`caption` must be a single string.", call. = FALSE)
   }
-  if (is.na(caption) || !nzchar(trimws(caption))) {
+  if (is.na(caption) || .typst_is_blank(caption)) {
     return(NULL)
   }
   caption
