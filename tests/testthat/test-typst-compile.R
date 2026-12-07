@@ -148,6 +148,23 @@ test_that("what a topic cell shows does not change the layout", {
   expect_identical(row_places(replace(src, src == moved, "  false"), d$id), decided)
 })
 
+# The first line a refused table's compile prints, with every measured
+# length written as "<n>pt": the whole message, to compare with one written
+# out in full.
+refusal_message <- function(compiled) {
+  expect_false(compiled$status == 0L)
+  expect_null(compiled$pages)
+  # Refused by tabtibble's own check, and nothing else said.
+  expect_false(any(grepl("warning", compiled$output, fixed = TRUE)))
+  gsub("-?[0-9]+([.][0-9]+)?pt", "<n>pt", compiled$output[[1]])
+}
+
+# What each refusal goes on to say can be done.
+refusal_ways <- paste(
+  "give the table more width, or put topic columns in the heading line",
+  "(the table's tabtibble_topic_layout attribute)."
+)
+
 test_that("a topic value too tall for a page is refused with what to do", {
   skip_typst_compile_tests()
   d <- data.frame(Treatment = rep(long_value(1), 3), note = "n", id = sprintf("r%03d", 1:3))
@@ -155,27 +172,53 @@ test_that("a topic value too tall for a page is refused with what to do", {
   # so its value takes five lines.
   attr(d, "tabtibble_widths") <- c(note = "1.8cm", id = "1.4cm")
   attr(d, "tabtibble_topic_continued") <- ""
-  compiled <- compile_typst(typst_table_document(d, "Treatment", page = "#set page(width: 7cm, height: 4cm, margin: 0.8cm)"))
-  expect_false(compiled$status == 0L)
-  expect_null(compiled$pages)
-  expect_match(
-    compiled$output[[1]],
-    paste0(
-      "^error: assertion failed: tabtibble: a value of the topic column \"Treatment\" is too tall for the page[.] ",
-      "A topic value is kept in one piece: this one needs [0-9.]+pt and the page has [0-9.]+pt for it[.] ",
-      "Shorten it, give its table more width, or put topic columns in the heading line [(]the table's ",
-      "tabtibble_topic_layout attribute[)][.]$"
+  low_page <- "#set page(width: 7cm, height: 4cm, margin: 0.8cm)"
+  expect_identical(
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = low_page))),
+    paste(
+      "error: assertion failed: tabtibble: a value of the topic column \"Treatment\" is too tall for the page.",
+      "A topic value is kept in one piece: this one needs <n>pt and the page has <n>pt for it.",
+      "Shorten it,", refusal_ways
     )
   )
-  expect_false(any(grepl("warning", compiled$output, fixed = TRUE)))
+  # A table with a caption is named by it.
+  expect_identical(
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = low_page, caption = "Listing of \"things\""))),
+    paste(
+      "error: assertion failed: tabtibble: in the table \"Listing of \"things\"\", a value of the topic column",
+      "\"Treatment\" is too tall for the page.",
+      "A topic value is kept in one piece: this one needs <n>pt and the page has <n>pt for it.",
+      "Shorten it,", refusal_ways
+    )
+  )
   # A page with room for the five lines under the header takes it.
   pages <- compile_typst_table(d, "Treatment", page = "#set page(width: 7cm, height: 5cm, margin: 0.8cm)")
-  expect_topic_column_words(pages, d, "Treatment", continued = "", bottom = 5 / 2.54 * 72 - 22.6)
-  # And so does the header layout on the short page.
+  expect_topic_column_words(pages, d, "Treatment", continued = "", bottom = 5 / 2.54 * 72 - 22.68)
+  # And so does the header layout on the low page.
   attr(d, "tabtibble_topic_layout") <- "header"
-  expect_silent_typst_compile(
-    compile_typst(typst_table_document(d, "Treatment", page = "#set page(width: 7cm, height: 4cm, margin: 0.8cm)"))
+  expect_silent_typst_compile(compile_typst(typst_table_document(d, "Treatment", page = low_page)))
+})
+
+test_that("a topic value too tall for a page only with its mark is refused with the mark as the first way out", {
+  skip_typst_compile_tests()
+  # Four lines fit under the header of this page and the fifth, which the
+  # mark adds to a repeat, does not.
+  d <- data.frame(T1 = rep(long_value(1:2), each = 3), x = sprintf("x%d", 1:6), id = sprintf("r%03d", 1:6))
+  attr(d, "tabtibble_widths") <- c(x = "1.2cm", id = "1.2cm")
+  page <- "#set page(width: 7cm, height: 4.2cm, margin: 0.8cm)"
+  expect_identical(
+    refusal_message(compile_typst(typst_table_document(d, "T1", page = page, caption = "Listing 1"))),
+    paste(
+      "error: assertion failed: tabtibble: in the table \"Listing 1\", a value of the topic column \"T1\",",
+      "repeated with the continuation mark, is too tall for the page.",
+      "A topic value is kept in one piece: with the mark this one needs <n>pt and the page has <n>pt for it.",
+      "Use a shorter mark or none (tabtibble_topic_continued = \"\"), shorten the value,", refusal_ways
+    )
   )
+  # Without the mark the same table on the same page is laid out.
+  attr(d, "tabtibble_topic_continued") <- ""
+  pages <- compile_typst_table(d, "T1", page = page)
+  expect_topic_column_words(pages, d, "T1", continued = "", bottom = 4.2 / 2.54 * 72 - 22.68)
 })
 
 test_that("a topic column narrower than a word of its values is refused with what to do", {
@@ -186,19 +229,65 @@ test_that("a topic column narrower than a word of its values is refused with wha
     id = sprintf("r%03d", 1:3)
   )
   attr(d, "tabtibble_topic_continued") <- ""
-  compiled <- compile_typst(typst_table_document(d, "Treatment", page = "#set page(width: 7cm, height: 12cm, margin: 0.8cm)"))
-  expect_false(compiled$status == 0L)
-  expect_match(
-    compiled$output[[1]],
-    paste0(
-      "^error: assertion failed: tabtibble: the topic column \"Treatment\" is narrower than its longest word, ",
-      "which needs [0-9.]+pt of [0-9.]+pt[.] Give its table more width, or put topic columns in the heading line ",
-      "[(]the table's tabtibble_topic_layout attribute[)][.]$"
+  narrow_page <- "#set page(width: 7cm, height: 12cm, margin: 0.8cm)"
+  expect_identical(
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = narrow_page))),
+    paste(
+      "error: assertion failed: tabtibble: the topic column \"Treatment\" is narrower than the longest word of its",
+      "values, which needs <n>pt of <n>pt. Shorten it,", refusal_ways
+    )
+  )
+  expect_identical(
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = narrow_page, caption = "Listing 2"))),
+    paste(
+      "error: assertion failed: tabtibble: in the table \"Listing 2\", the topic column \"Treatment\" is narrower",
+      "than the longest word of its values, which needs <n>pt of <n>pt. Shorten it,", refusal_ways
     )
   )
   # With room for the word, the value wraps between its words and is right.
   pages <- compile_typst_table(d, "Treatment", page = "#set page(width: 10cm, height: 12cm, margin: 0.8cm)")
   expect_topic_column_words(pages, d, "Treatment", continued = "")
+})
+
+test_that("a topic column left no width at all is refused without a negative width", {
+  skip_typst_compile_tests()
+  d <- data.frame(Subject = rep("S1", 3), note = "n", id = sprintf("r%03d", 1:3))
+  # The two fixed columns are as wide as the page's 5.4cm of text.
+  attr(d, "tabtibble_widths") <- c(note = "4cm", id = "1.4cm")
+  expect_identical(
+    refusal_message(compile_typst(typst_table_document(d, "Subject", page = "#set page(width: 7cm, height: 12cm, margin: 0.8cm)"))),
+    paste(
+      "error: assertion failed: tabtibble: the topic column \"Subject\" is narrower than the longest word of its",
+      "values, which needs <n>pt where the other columns already take the table's whole width. Shorten it,", refusal_ways
+    )
+  )
+})
+
+test_that("a topic column wide enough for its values and not for the mark is refused with the mark as the first way out", {
+  skip_typst_compile_tests()
+  d <- data.frame(Subject = rep("S1", 3), note = "n", id = sprintf("r%03d", 1:3))
+  # The fixed columns leave the topic column 21pt: "S1" fits it, and
+  # "(continued)" does not.
+  attr(d, "tabtibble_widths") <- c(note = "2.9cm", id = "1.4cm")
+  page <- "#set page(width: 7cm, height: 12cm, margin: 0.8cm)"
+  expect_identical(
+    refusal_message(compile_typst(typst_table_document(d, "Subject", page = page, caption = "Listing 3"))),
+    paste(
+      "error: assertion failed: tabtibble: in the table \"Listing 3\", the topic column \"Subject\" is narrower",
+      "than the longest word of the continuation mark, which needs <n>pt of <n>pt.",
+      "Use a shorter mark or none (tabtibble_topic_continued = \"\"),", refusal_ways
+    )
+  )
+  # The ways out it names work: no mark, or a mark that fits.
+  attr(d, "tabtibble_topic_continued") <- ""
+  expect_topic_lines(compile_typst_table(d, "Subject", page = page), d, "Subject", continued = "")
+  attr(d, "tabtibble_topic_continued") <- "+"
+  expect_topic_lines(compile_typst_table(d, "Subject", page = page), d, "Subject", continued = "+")
+  # A column whose every row starts a group repeats nothing, needs no room
+  # for the mark, and is not refused for it.
+  d_single <- data.frame(Subject = c("S1", "S2", "S3"), note = "n", id = sprintf("r%03d", 1:3))
+  attr(d_single, "tabtibble_widths") <- c(note = "2.9cm", id = "1.4cm")
+  expect_topic_lines(compile_typst_table(d_single, "Subject", page = page), d_single, "Subject", continued = "(continued)")
 })
 
 # Texts that Typst markup would not show as they are written. Every
@@ -485,7 +574,7 @@ test_that("a topic value is not hyphenated, so a document that hyphenates is ref
   # whole, and the table is refused as in a document that does not hyphenate.
   compiled <- compile_typst(typst_table_document(d, "Treatment", page = hyphenating_page(7)))
   expect_false(compiled$status == 0L)
-  expect_match(compiled$output[[1]], "tabtibble: the topic column \"Treatment\" is narrower than its longest word")
+  expect_match(compiled$output[[1]], "tabtibble: the topic column \"Treatment\" is narrower than the longest word of its values")
   # With room for the word the value breaks between its words only.
   pages <- compile_typst_table(d, "Treatment", page = hyphenating_page(10))
   expect_topic_column_words(pages, d, "Treatment", continued = "")

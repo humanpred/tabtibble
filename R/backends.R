@@ -81,6 +81,7 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
   backend <- getOption("tabtibble.backend", "markdown")
   mode <- detect_render_mode()
   use_caption <- identical(mode, "rmarkdown") && !is.null(caption)
+  table_caption <- caption
   caption <- if (use_caption) as.character(caption) else NULL
 
   # The "typst" backend's raw `{=typst}` blocks, and the crossref/List-of-
@@ -123,7 +124,7 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
       emit_knit_print(ft_obj)
     },
     typst = {
-      render_typst_table(x, topic_cols = topic_cols)
+      render_typst_table(x, topic_cols = topic_cols, caption = table_caption)
     },
     stop(
       sprintf(

@@ -106,27 +106,45 @@
 #   not hyphenate, whatever the document does, so that a word is one piece
 #   in every document).
 #
+# Each check tries the value alone first and then with the mark, and says
+# which of the two does not fit: when only the mark is in the way, a shorter
+# mark or none is the first thing the message offers. A message names the
+# table by its caption when it has one, and says that the other columns
+# take the table's whole width instead of printing a width below zero.
+#
 # The repeated value is a PDF artifact, like a repeated table header: a
 # screen reader reads each value once, in its group's first row.
 #
 # The mark is part of the hidden value of every cell that could show a
-# repeat, so the width a topic column takes is that of its marked values on
-# every page: a repeat cannot wrap where the value it repeats did not.
+# repeat (the last line of `tabtibble-topic-more`), and its words are among
+# those a column must have room for (`mark_words`), so a topic column that
+# can repeat a value takes the width, and its rows the height, of the
+# marked value on every page, whether or not anything is repeated: a repeat
+# cannot wrap where the value it repeats did not.
 #
 # @param continued The escaped continuation mark, or `""` for none. It
 #   follows a repeated value.
 # @param topic_cols The names of the topic columns shown as columns, for
 #   the error messages.
-# @param words The words each column must be wide enough for, one string of
+# @param words The words each column's values need room for, one string of
 #   Typst source per column (see `.typst_topic_words()`).
+# @param mark_words The words of the mark that each column needs room for,
+#   likewise: those of the mark for a column that can repeat a value, none
+#   for one that cannot.
+# @param caption The table's caption, for the error messages, or `NULL`.
 # @returns A character vector of Typst source lines.
 # @keywords internal
-.typst_topic_column_defs <- function(continued, topic_cols, words) {
+.typst_topic_column_defs <- function(continued, topic_cols, words, mark_words, caption = NULL) {
+  where <- if (is.null(caption)) "" else paste0("in the table \"", caption, "\", ")
   c(
     .typst_topic_continued_def(continued),
+    sprintf("#let tabtibble-topic-where = %s", .typst_string(where)),
     sprintf("#let tabtibble-topic-names = (%s)", paste0(.typst_string(topic_cols), ",", collapse = " ")),
     "#let tabtibble-topic-words = (",
     paste0("  ", words, ","),
+    ")",
+    "#let tabtibble-topic-mark-words = (",
+    paste0("  ", mark_words, ","),
     ")",
     "#let tabtibble-topic-at(level) = state(\"tabtibble-topic-at-\" + str(level), none)",
     "#let tabtibble-topic-mark(level) = context tabtibble-topic-at(level).update(here().position())",
@@ -135,7 +153,7 @@
     "  let pos = here().position()",
     "  prev == none or prev.page != pos.page or pos.y < prev.y",
     "}",
-    "#let tabtibble-topic-fits(level, body) = place(top + left, layout(size => context {",
+    "#let tabtibble-topic-fits(level, body, marked) = place(top + left, layout(size => context {",
     "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
     "  if height != auto {",
     "    let margin = page.margin",
@@ -146,27 +164,41 @@
     "    if type(inset) == dictionary { inset = inset.bottom }",
     "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
     "      - here().position().y)",
-    "    let needed = measure(width: size.width, body).height",
-    "    assert(needed <= room + 0.01pt, message: \"tabtibble: a value of the topic column \"",
-    "      + repr(tabtibble-topic-names.at(level - 1)) + \" is too tall for the page. A topic value is kept in one\"",
-    "      + \" piece: this one needs \" + repr(needed) + \" and the page has \" + repr(room) + \" for it. Shorten\"",
-    "      + \" it, give its table more width, or put topic columns in the heading line (the table's\"",
-    "      + \" tabtibble_topic_layout attribute).\")",
+    "    let column = \"tabtibble: \" + tabtibble-topic-where + \"a value of the topic column \" + repr(tabtibble-topic-names.at(level - 1))",
+    "    let ways = \"give the table more width, or put topic columns in the heading line (the table's tabtibble_topic_layout attribute)\"",
+    "    let alone = measure(width: size.width, body).height",
+    "    assert(alone <= room + 0.01pt, message: column + \" is too tall for the page. A topic value is kept in one\"",
+    "      + \" piece: this one needs \" + repr(alone) + \" and the page has \" + repr(room) + \" for it. Shorten it, \" + ways",
+    "      + \".\")",
+    "    if marked {",
+    "      let needed = measure(width: size.width, body + tabtibble-topic-continued).height",
+    "      assert(needed <= room + 0.01pt, message: column + \", repeated with the continuation mark, is too tall for\"",
+    "        + \" the page. A topic value is kept in one piece: with the mark this one needs \" + repr(needed)",
+    "        + \" and the page has \" + repr(room) + \" for it. Use a shorter mark or none (tabtibble_topic_continued\"",
+    "        + \" = \\\"\\\"), shorten the value, \" + ways + \".\")",
+    "    }",
     "  }",
     "}))",
     "#let tabtibble-topic-head(level, body) = {",
     "  place(top + left, layout(size => {",
-    "    let needed = measure(stack(..tabtibble-topic-words.at(level - 1))).width",
-    "    assert(needed <= size.width + 0.01pt, message: \"tabtibble: the topic column \"",
-    "      + repr(tabtibble-topic-names.at(level - 1)) + \" is narrower than its longest word, which needs \"",
-    "      + repr(needed) + \" of \" + repr(size.width) + \". Give its table more width, or put topic columns in\"",
-    "      + \" the heading line (the table's tabtibble_topic_layout attribute).\")",
+    "    let column = \"tabtibble: \" + tabtibble-topic-where + \"the topic column \" + repr(tabtibble-topic-names.at(level - 1))",
+    "    let has = if size.width > 0pt { \"of \" + repr(size.width) } else {",
+    "      \"where the other columns already take the table's whole width\"",
+    "    }",
+    "    let ways = \"give the table more width, or put topic columns in the heading line (the table's tabtibble_topic_layout attribute)\"",
+    "    let value = measure(stack(..tabtibble-topic-words.at(level - 1))).width",
+    "    assert(value <= size.width + 0.01pt, message: column + \" is narrower than the longest word of its values,\"",
+    "      + \" which needs \" + repr(value) + \" \" + has + \". Shorten it, \" + ways + \".\")",
+    "    let mark = measure(stack(..tabtibble-topic-mark-words.at(level - 1))).width",
+    "    assert(mark <= size.width + 0.01pt, message: column + \" is narrower than the longest word of the\"",
+    "      + \" continuation mark, which needs \" + repr(mark) + \" \" + has + \". Use a shorter mark or none\"",
+    "      + \" (tabtibble_topic_continued = \\\"\\\"), \" + ways + \".\")",
     "  }))",
     "  body",
     "}",
     "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
-    "  tabtibble-topic-fits(level, body)",
+    "  tabtibble-topic-fits(level, body, false)",
     "  tabtibble-topic-mark(level)",
     "  body",
     "})",
@@ -174,7 +206,7 @@
     "  set text(hyphenate: false)",
     "  context if tabtibble-topic-moved(level) {",
     "    place(top + left, pdf.artifact(body + tabtibble-topic-continued))",
-    "    tabtibble-topic-fits(level, body + tabtibble-topic-continued)",
+    "    tabtibble-topic-fits(level, body, true)",
     "  }",
     "  tabtibble-topic-mark(level)",
     "  hide(body + tabtibble-topic-continued)",
@@ -193,19 +225,18 @@
   sprintf("tabtibble-topic-%s(%d)[%s]", ifelse(starts, "first", "more"), seq_along(values), values)
 }
 
-# The words a topic column must be wide enough for, as a Typst array of
-# content: what `tabtibble-topic-head` measures. They are the words of its
-# values, and of the continuation mark when a value can be repeated (a
-# column whose every row starts a group repeats nothing).
+# The words of texts, as a Typst array of content: what
+# `tabtibble-topic-head` measures to see that a topic column is wide enough
+# for its values, and for the mark. A word is what stands between spaces,
+# tabs and line ends, where Typst can break a line; a no-break space keeps
+# its words together here as it does there.
 #
-# @param values The column's escaped cell texts.
-# @param starts Whether each row starts a group of the column (a column of
-#   `topic_group_changes()`).
-# @param continued The escaped continuation mark, or `""`.
-# @returns A single string of Typst source.
+# @param texts Escaped texts: a column's cell texts, or the mark.
+# @returns A single string of Typst source; for no words at all, an array
+#   of one empty word.
 # @keywords internal
-.typst_topic_words <- function(values, starts, continued) {
-  words <- unique(unlist(strsplit(c(values, if (!all(starts)) continued), "[[:space:]]+")))
+.typst_topic_words <- function(texts) {
+  words <- unique(unlist(strsplit(texts, "[ \t\r\n\f\v]+")))
   words <- words[nzchar(words)]
   sprintf("(%s)", paste0("[", words, "],", collapse = " "))
 }
@@ -525,6 +556,26 @@ resolve_typst_topic_continued <- function(topic_continued = NULL) {
   escape_typst(trimws(topic_continued))
 }
 
+#' Resolve the caption that names a table in its compile errors
+#'
+#' @param caption `NULL`, or the table's caption.
+#' @returns The caption as a single string, or `NULL` when the table has
+#'   none (`NULL`, missing, or nothing but spaces).
+#' @keywords internal
+resolve_typst_caption <- function(caption = NULL) {
+  if (is.null(caption)) {
+    return(NULL)
+  }
+  caption <- as.character(caption)
+  if (length(caption) != 1) {
+    stop("`caption` must be a single string.", call. = FALSE)
+  }
+  if (is.na(caption) || !nzchar(trimws(caption))) {
+    return(NULL)
+  }
+  caption
+}
+
 #' Render a data.frame as a raw Typst table, with optional repeating topic values
 #'
 #' Emits a fenced `{=typst}` block (which Quarto passes through verbatim)
@@ -620,12 +671,16 @@ resolve_typst_topic_continued <- function(topic_continued = NULL) {
 #' @param topic_cols Character vector of column names (outer to inner) whose
 #'   values group the rows and repeat on each page, or `character(0)` (the
 #'   default) for an ordinary table.
+#' @param caption The table's caption, or `NULL`. It is not written with
+#'   the table (Quarto's crossref wrapper has it); it names the table in the
+#'   compile errors that refuse it.
 #' @param ... Unused; present for interface consistency with the other
 #'   backends.
 #' @returns `NULL`, invisibly; called for the side effect of writing the
 #'   rendered table with `cat()`.
 #' @keywords internal
-render_typst_table <- function(x, topic_cols = character(0), ...) {
+render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...) {
+  caption <- resolve_typst_caption(caption)
   raw_cols <- attr(x, "tabtibble_typst_raw", exact = TRUE)
   if (is.null(raw_cols)) {
     raw_cols <- character(0)
@@ -676,12 +731,15 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
 
   cat("```{=typst}\n")
   if (topic_cells) {
-    words <- vapply(
+    words <- vapply(lead, function(lvl) .typst_topic_words(topic_values[[lvl]]), character(1))
+    # A column whose every row starts a group repeats nothing, and so
+    # needs no room for the mark.
+    mark_words <- vapply(
       lead,
-      function(lvl) .typst_topic_words(topic_values[[lvl]], changes[, lvl], topic_continued),
+      function(lvl) .typst_topic_words(if (all(changes[, lvl])) character(0) else topic_continued),
       character(1)
     )
-    cat(.typst_topic_column_defs(topic_continued, lead_cols, words), sep = "\n")
+    cat(.typst_topic_column_defs(topic_continued, lead_cols, words, mark_words, caption), sep = "\n")
     header_cells[seq_len(n_lead)] <- sprintf("tabtibble-topic-head(%d)%s", seq_len(n_lead), header_cells[seq_len(n_lead)])
   }
   if (marked_lines) {

@@ -107,9 +107,12 @@ skip_typst_compile_tests <- function() {
 #
 # @param x,topic_cols As for `render_typst_table()`.
 # @param page Typst source lines written before the table (the page setup).
+# @param caption The table's caption, which names it in a compile error (the
+#   figure here has none).
 # @returns A character vector of Typst source lines.
-typst_table_document <- function(x, topic_cols = character(0), page = "#set page(width: 14cm, height: 8cm, margin: 0.8cm)") {
-  src <- utils::capture.output(render_typst_table(x, topic_cols = topic_cols))
+typst_table_document <- function(x, topic_cols = character(0), page = "#set page(width: 14cm, height: 8cm, margin: 0.8cm)",
+                                 caption = NULL) {
+  src <- utils::capture.output(render_typst_table(x, topic_cols = topic_cols, caption = caption))
   c(
     page,
     "#set text(size: 9pt)",
