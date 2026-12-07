@@ -1,8 +1,9 @@
 # Validation for the optional `topic_cols` tab_tibble column: a list column,
 # one character vector per table, naming the columns (in outer-to-inner
-# order) that the "typst" backend groups into repeating topic headers
-# instead of repeating their values on every row (see `render_typst_table()`
-# and the TopicLongTable-style listing this reproduces).
+# order) whose values the "typst" backend prints once for each group of
+# rows, and again on each page the group continues onto, instead of
+# repeating them on every row (see `render_typst_table()` and the
+# TopicLongTable-style listing this reproduces).
 
 #' Validate and normalize a `topic_cols` list column against its tables
 #'
@@ -69,7 +70,8 @@ validate_topic_cols <- function(tables, topic_cols) {
 # a row when its own value differs from the previous row, or when any
 # higher (outer) level's header was (re-)emitted at that row -- entering a
 # new outer group always starts a new inner group too, even if the inner
-# value happens to repeat.
+# value happens to repeat. A missing value is a value like any other:
+# consecutive rows that both lack it are one group.
 #
 # @param x A data.frame.
 # @param topic_cols Character vector of column names, outer to inner.
@@ -81,10 +83,28 @@ topic_group_changes <- function(x, topic_cols) {
   above <- rep(FALSE, n) # no outer level above the first; its own row-1 TRUE (below) starts the cascade
   for (lvl in seq_along(topic_cols)) {
     val <- as.character(x[[topic_cols[[lvl]]]])
-    own <- if (n > 1) c(TRUE, val[-1] != val[-n]) else rep(TRUE, n) # row 1 always starts a group
+    missing_val <- is.na(val)
+    val[missing_val] <- ""
+    own <- rep(TRUE, n) # row 1 always starts a group
+    if (n > 1) {
+      own[-1] <- val[-1] != val[-n] | missing_val[-1] != missing_val[-n]
+    }
     this_level <- own | above
     changed[, lvl] <- this_level
     above <- this_level
   }
   changed
+}
+
+# Which rows end a topic group, at each topic level: the row before each
+# row that starts a group, and the table's last row.
+#
+# @param changes The logical matrix from `topic_group_changes()`.
+# @returns A logical matrix of the same shape.
+# @keywords internal
+topic_group_ends <- function(changes) {
+  if (nrow(changes) == 0) {
+    return(changes)
+  }
+  rbind(changes[-1, , drop = FALSE], rep(TRUE, ncol(changes)))
 }

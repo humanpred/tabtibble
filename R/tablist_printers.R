@@ -27,9 +27,9 @@ print_tabtibble <- function(x, ...) {
 #'   applies it instead, so it is not duplicated in the rendered Typst
 #'   figure. Under R Markdown, applied as the table's own caption (see
 #'   `render_backend_table()`); `knit_print.tab_list()` always supplies it.
-#' @param topic_cols Character vector of column names to group into
-#'   repeating topic headers; only used by the `"typst"` backend under
-#'   Quarto (see `render_backend_table()`).
+#' @param topic_cols Character vector of column names whose values group
+#'   the rows and repeat on each page; only used by the `"typst"` backend
+#'   under Quarto (see `render_typst_table()`).
 #' @param ... Passed to the backend's table constructor
 #'   (`knitr::kable()` / `tinytable::tt()` / `gt::gt()` /
 #'   `flextable::flextable()`), or to `x`'s own `knit_print()` method.

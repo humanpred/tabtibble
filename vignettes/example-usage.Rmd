@@ -105,11 +105,11 @@ for every backend, so you never need to escape them yourself.
 
 The `"typst"` backend reproduces what LaTeX's TopicLongTable gave: a listing
 sorted by one or more "topic" columns (for example subject, then analyte)
-that prints the topic values once, on one line above the group's rows (at
-the left of the table, the topic columns outer to inner, separated by
-commas), instead of repeating them on every row. When the group runs onto
-the next page, the column header and that line repeat at the top of that
-page, so a reader never sees a page of data with no idea which subject it
+that prints each topic value once, in the first row of its group, instead
+of repeating it on every row. The topic columns are the table's first
+columns. When the group runs onto the next page, the column header repeats
+at the top of that page and the topic values are printed again in its first
+row, so a reader never sees a page of data with no idea which subject it
 belongs to.
 Declare the topic columns with `topic_cols`; the underlying table must
 already be sorted by them:
@@ -138,6 +138,28 @@ options(tabtibble.backend = "typst")
 knit_print(d_tab_topic)
 ```
 
+A value repeated at the top of a later page is the value alone. To mark it,
+set the `tabtibble_topic_continued` attribute on the table; the mark
+follows the value ("S001 (continued)"), and the column is made wide enough
+for it:
+
+```{r topic-continued-example}
+attr(conc, "tabtibble_topic_continued") <- "(continued)"
+```
+
+The other layout, `tabtibble_topic_layout = "header"`, takes the topic
+columns out of the table and writes their values on one line above each
+group's rows, at the left of the table ("S001", or with several topic
+columns "A, S001"). That line repeats under the column header on every page
+the group continues onto. It leaves the whole width of the page to the
+other columns, at the cost of a line for each group and each page:
+
+```{r topic-layout-example}
+conc_header <- conc
+attr(conc_header, "tabtibble_topic_continued") <- NULL
+attr(conc_header, "tabtibble_topic_layout") <- "header"
+```
+
 Without `topic_cols`, the `"typst"` backend is an ordinary table whose
 column header repeats on every page. The other backends ignore
 `topic_cols` gracefully: the named columns stay as ordinary columns, so
@@ -146,7 +168,7 @@ their values just repeat on every row.
 Column alignment defaults to right for numeric columns and left for
 everything else; override it with a `tabtibble_align` attribute (a named
 character vector of `"left"`, `"right"`, or `"center"`) set on the table
-before calling `new_tab_tibble()`:
+before calling `new_tab_tibble()`. Topic columns are always left-aligned:
 
 ```{r topic-align-example}
 attr(conc, "tabtibble_align") <- c(subject = "left", time = "center", conc = "right")
@@ -158,7 +180,8 @@ d_tab_topic_aligned <-
 The `"typst"` backend frames the data of every table with a rule under the
 column header, which repeats with the header on every page, and a rule at
 the end of the table. Four more attributes on the table adjust it; the
-other backends ignore them.
+other backends ignore them. Those that name or count columns are about the
+columns that are not topic columns.
 
 `tabtibble_header_cols` is the number of leading columns that label their
 rows; a vertical rule separates them from the rest:
@@ -176,12 +199,13 @@ such as `"2fr"`. Name every column, or give the widths in column order:
 attr(params, "tabtibble_widths") <- c(Parameter = "auto", Value = "1fr")
 ```
 
-`tabtibble_topic_labels = TRUE` shows each topic value as
-"<column name>: <value>" (here "subject: S001") rather than the value alone,
-so a topic line says what it is:
+`tabtibble_topic_labels = TRUE` is for the `"header"` topic layout: it shows
+each topic value as "<column name>: <value>" (here "subject: S001") rather
+than the value alone, so a topic line says what it is. In the default
+layout the column header names each topic column:
 
 ```{r topic-labels-example}
-attr(conc, "tabtibble_topic_labels") <- TRUE
+attr(conc_header, "tabtibble_topic_labels") <- TRUE
 ```
 
 `tabtibble_typst_raw` names columns whose cells are Typst markup, such as an
