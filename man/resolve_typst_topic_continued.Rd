@@ -4,16 +4,12 @@
 \alias{resolve_typst_topic_continued}
 \title{Resolve the mark that follows a topic value repeated on a later page}
 \usage{
-resolve_typst_topic_continued(topic_continued = NULL, topic_layout = "column")
+resolve_typst_topic_continued(topic_continued = NULL)
 }
 \arguments{
-\item{topic_continued}{\code{NULL} (no mark), or the
-\code{"tabtibble_topic_continued"} attribute: a single string, such as
-\code{"(continued)"}.}
-
-\item{topic_layout}{The table's topic layout, from
-\code{resolve_typst_topic_layout()}. Only \code{"column"} can mark a repeated
-value: in the \code{"header"} layout Typst repeats the topic line itself.}
+\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), or the
+\code{"tabtibble_topic_continued"} attribute: a single string, the mark;
+\code{""} for no mark.}
 }
 \value{
 The mark, escaped for Typst, or \code{""} for none.

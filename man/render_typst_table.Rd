@@ -33,26 +33,58 @@ repeating-header table.
 When \code{topic_cols} is non-empty, the values of those columns are printed
 once for each group of rows that shares them, and again at the top of
 each page the group continues onto; \code{x} must already be sorted by
-\code{topic_cols} (\code{new_tab_tibble()} checks this). The
-\code{"tabtibble_topic_layout"} attribute of \code{x} chooses where:
+\code{topic_cols} (\code{new_tab_tibble()} checks this). A topic column is shown in
+one of two places, and the \code{"tabtibble_topic_layout"} attribute of \code{x}
+says which, for all the topic columns at once or for each:
 \itemize{
-\item \code{"column"} (the default) keeps each topic column as a column, at the
+\item \code{"column"} (the default) keeps the topic column as a column, at the
 left of the table and left-aligned, as LaTeX's TopicLongTable does. A
 value is printed in the first row of its group, and in the first row of
 each page (or page column) the group continues onto, and nowhere else.
-The repeated value is the value alone, or the value and a mark when the
-\code{"tabtibble_topic_continued"} attribute gives one (\code{"(continued)"}
-prints "S001 (continued)"); a mark widens the column to fit it. A value
-that wraps to more lines than the rows of its group hold makes the
-group's first and last rows taller.
-\item \code{"header"} writes the values on one line above the group's rows, outer
-to inner, separated by ", " and left-aligned, as a repeating header row
-(\code{table.header(level = 2, ...)}) spanning the data columns. The topic
-columns take no width of their own, and the table needs at least one
-column that is not a topic column. A topic header is never left alone
-at the bottom of a page -- Typst keeps a \code{table.header} row with at
-least the row after it, verified against a render long enough to force
-the break.
+The repeated value is followed by the continuation mark ("S001
+(continued)"), and the column is as wide as its marked values need on
+every page, so a repeat does not wrap where the value did not. Every
+row of a group keeps the room its topic value takes, so where Typst has
+to narrow a topic column and its values wrap, each row of the table is
+as tall as its wrapped value. A topic value is kept in one piece on one
+page. The table is refused, with a Typst compile error that says so,
+when a topic value is taller than a page has room for, or when a topic
+column is narrower than the longest word of its values or of the mark:
+give the table more width, shorten the values, or move topic columns to
+the heading line.
+\item \code{"header"} puts the topic column in the heading line: one line above
+the group's rows with the values of all the topic columns that are in
+it, outer to inner, separated by ", " and left-aligned, as a repeating
+header row (\code{table.header(level = 2, ...)}) spanning the table's
+columns. These topic columns take no width of their own. A value with
+nothing to show is written "(missing)" when it is missing and "(blank)"
+when it is empty, as an empty place in a line says nothing (in a
+column, an empty cell does). Repeated at the top of a page the group
+continues onto, the line ends with the continuation mark, once ("Part:
+A, Subject: S001 (continued)"). A heading line is never left alone at
+the bottom of a page -- Typst keeps a \code{table.header} row with at least
+the row after it, verified against a render long enough to force the
+break.
+}
+
+The continuation mark is "(continued)". The \code{"tabtibble_topic_continued"}
+attribute of \code{x} gives another, as a single string, or \code{""} for no mark:
+a repeated value is then the value alone.
+
+The three forms this gives:
+\itemize{
+\item every topic column a column: \code{"column"}, or no attribute;
+\item every topic column in the heading line: \code{"header"}. The table then
+needs at least one column that is not a topic column;
+\item the outermost topic columns in the heading line and the others as
+columns, for a table too wide to give every topic column a column: one
+value for each topic column, in their order or named by them, such as
+\code{c("header", "column")} or \code{c(Part = "header", Subject = "column")}.
+Only the outermost topic columns can be in the heading line (the
+\code{"header"} values come first); anything else is an error. Under each
+new heading line the columns' groups start again, and on a page the
+table continues onto both the heading line and the columns' values are
+repeated, each with the mark.
 }
 
 Other attributes of \code{x} adjust the table. Those for columns are for the
@@ -63,11 +95,11 @@ data columns (the columns not in \code{topic_cols}):
 \item \code{"tabtibble_header_cols"}: the number of leading data columns that
 label their rows; a vertical rule (\code{table.vline()}) separates them from
 the other columns.
-\item \code{"tabtibble_topic_labels"}: \code{TRUE} for the \code{"header"} layout to show
-each topic value as "\if{html}{\out{<column name>}}: \if{html}{\out{<value>}}" instead of the value
-alone, so a topic line says what it is ("Part: A, Subject: S001" rather
-than "A, S001"). The \code{"column"} layout names each topic column in the
-column header and does not read it.
+\item \code{"tabtibble_topic_labels"}: \code{TRUE} for the heading line to show each
+topic value as "\if{html}{\out{<column name>}}: \if{html}{\out{<value>}}" instead of the value alone, so
+the line says what it is ("Part: A, Subject: S001" rather than
+"A, S001"). A topic column shown as a column is named in the column
+header and does not read it.
 \item \code{"tabtibble_typst_raw"}: the names of data columns whose cells are
 already Typst markup (for example \verb{$r^2$}); they are written as given,
 not escaped, so the caller escapes any literal text in them. The other
@@ -76,7 +108,7 @@ markdown fallback outside Quarto) a raw column is escaped like any
 other and its markup shows literally.
 }
 
-Column names, in the column header and in topic headers, are escaped like
-cell text.
+Column names, in the column header and in the heading line, are escaped
+like cell text.
 }
 \keyword{internal}

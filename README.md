@@ -54,6 +54,8 @@ Tables can be rendered as Markdown (the default, no extra dependency),
 or with `tinytable`, `gt`, `flextable`, or natively in `typst` (which
 also supports topic-grouped listings, reproducing LaTeX’s TopicLongTable
 – a group value is printed once, in its own column, and again at the top
-of each page the group continues onto) via the `tabtibble.backend`
-option. See `vignette("example-usage", package = "tabtibble")` for
-details.
+of each page the group continues onto, marked “(continued)”; the
+outermost grouping columns, or all of them, can instead be a heading
+line above each group, when a table is too wide for them all) via the
+`tabtibble.backend` option. See
+`vignette("example-usage", package = "tabtibble")` for details.
