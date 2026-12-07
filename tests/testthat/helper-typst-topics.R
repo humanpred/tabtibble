@@ -139,7 +139,7 @@ expect_topic_lines <- function(pages, d, topic_cols, continued, heading = 0L, la
 # and each shown value starts at the height of its row.
 #
 # @inheritParams expect_topic_lines
-# @param bottom How far down a page text may reach, in points from the top.
+# @param bottom Where the page's bottom margin starts, in points from the top.
 # @returns The number of rows on each page, invisibly.
 expect_topic_column_words <- function(pages, d, topic_cols, continued, bottom = Inf) {
   starts <- topic_starts(d, topic_cols)
@@ -176,7 +176,9 @@ expect_topic_column_words <- function(pages, d, topic_cols, continued, bottom = 
       }
       expect_identical(band$text, expected)
     }
-    expect_lte(max(words$y + words$height), bottom + 1.5)
+    # A row ends with its cell's bottom inset (5pt) under its text, so text
+    # within 3pt of the margin belongs to a row that runs past it.
+    expect_lte(max(words$y + words$height), bottom - 3)
     rows_seen <- c(rows_seen, segment$rows)
   }
   expect_identical(rows_seen, seq_len(nrow(d)))

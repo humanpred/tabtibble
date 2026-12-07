@@ -491,3 +491,44 @@ test_that("a topic value is not hyphenated, so a document that hyphenates is ref
   expect_topic_column_words(pages, d, "Treatment", continued = "")
   expect_true(all(c("Pharmacokinetically", "equivalent") %in% pages[[1]]$text))
 })
+
+test_that("no table that compiles has text below the page's bottom margin, across a band of page heights", {
+  skip_typst_compile_tests()
+  # Wrapped topic values on pages that hold about one of them. The check
+  # that refuses a value too tall for its page once left out the cell's
+  # bottom inset, and at these widths and marks let a row through that ran
+  # up to that inset past the margin.
+  d <- data.frame(T1 = rep(long_value(1:8), each = 3), x = sprintf("x%d", 1:24), id = sprintf("r%03d", 1:24))
+  attr(d, "tabtibble_widths") <- c(x = "1.2cm", id = "1.2cm")
+  cases <- merge(
+    rbind(
+      data.frame(width = 7, mark = "(continued)"),
+      data.frame(width = 6.5, mark = "(continued)"),
+      data.frame(width = 6, mark = "")
+    ),
+    data.frame(height = seq(3.8, 5, by = 0.1))
+  )
+  refused <- logical(nrow(cases))
+  for (idx in seq_len(nrow(cases))) {
+    attr(d, "tabtibble_topic_continued") <- cases$mark[[idx]]
+    page <- sprintf("#set page(width: %scm, height: %scm, margin: 0.8cm)", cases$width[[idx]], cases$height[[idx]])
+    compiled <- compile_typst(typst_table_document(d, "T1", page = page))
+    refused[[idx]] <- compiled$status != 0L
+    if (refused[[idx]]) {
+      expect_match(compiled$output[[1]], "^error: assertion failed: tabtibble: ")
+      expect_false(any(grepl("warning", compiled$output, fixed = TRUE)))
+    } else {
+      expect_silent_typst_compile(compiled)
+      # The margin is 0.8cm (22.68pt) above the page's end. A row ends with
+      # its cell's bottom inset (5pt) under its text, so text within 3pt of
+      # the margin belongs to a row that runs past it (a word's box in the
+      # PDF reaches about 1pt below its line).
+      lowest <- max(vapply(compiled$pages, function(page) max(page$y + page$height), numeric(1)))
+      expect_lte(lowest, cases$height[[idx]] / 2.54 * 72 - 22.68 - 3)
+    }
+  }
+  # The band has pages too low for a value, which are refused, and pages
+  # that hold one.
+  expect_true(any(refused))
+  expect_true(any(!refused))
+})

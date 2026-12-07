@@ -97,7 +97,8 @@
 #   (`tabtibble-topic-fits`, in a group's first cell and in a cell that
 #   starts a page, compares where the cell is on its page and the height of
 #   its value, at the width its column got, with the page's height less its
-#   bottom margin; a page of automatic height has no bottom to run past);
+#   bottom margin and less the cell's bottom inset, which the row needs
+#   under the value; a page of automatic height has no bottom to run past);
 # * a topic column narrower than the longest word of its values or of the
 #   mark, as Typst lets a word that does not fit its column run over the
 #   next one (`tabtibble-topic-head`, in the column's header cell, checks
@@ -141,9 +142,12 @@
     "    if type(margin) == dictionary { margin = margin.at(\"bottom\", default: auto) }",
     "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
     "    let margin = 0% + margin",
-    "    let room = height - margin.ratio * height - margin.length.to-absolute() - here().position().y",
+    "    let inset = table.inset",
+    "    if type(inset) == dictionary { inset = inset.bottom }",
+    "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
+    "      - here().position().y)",
     "    let needed = measure(width: size.width, body).height",
-    "    assert(needed <= room + 0.5pt, message: \"tabtibble: a value of the topic column \"",
+    "    assert(needed <= room + 0.01pt, message: \"tabtibble: a value of the topic column \"",
     "      + repr(tabtibble-topic-names.at(level - 1)) + \" is too tall for the page. A topic value is kept in one\"",
     "      + \" piece: this one needs \" + repr(needed) + \" and the page has \" + repr(room) + \" for it. Shorten\"",
     "      + \" it, give its table more width, or put topic columns in the heading line (the table's\"",
