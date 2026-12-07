@@ -255,8 +255,14 @@ test_that("a typst-backend listing repeats its topic values on one line, at the 
     expect_identical(nrow(part_words), length(subjects))
     for (idx in seq_len(nrow(part_words))) {
       line <- page[page$y == part_words$y[idx], ]
-      # The whole line: both topics, and nothing else.
-      expect_identical(line$text[order(line$x)], c("Part:", "P1,", "Subject:", subjects[[idx]]))
+      # A subject whose first row is on an earlier page is continued here.
+      first_row <- names(subject_of_row)[match(subjects[[idx]], subject_of_row)]
+      # The whole line: both topics, the mark where the line is a repeat,
+      # and nothing else.
+      expect_identical(
+        line$text[order(line$x)],
+        c("Part:", "P1,", "Subject:", subjects[[idx]], if (!(first_row %in% page$text)) "(continued)")
+      )
     }
     # The line starts at the table's left edge: no later than the header of
     # the first column, which is numeric and so right-aligned.

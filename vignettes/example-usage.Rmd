@@ -138,25 +138,35 @@ options(tabtibble.backend = "typst")
 knit_print(d_tab_topic)
 ```
 
-A value repeated at the top of a later page is the value alone. To mark it,
-set the `tabtibble_topic_continued` attribute on the table; the mark
-follows the value ("S001 (continued)"), and the column is made wide enough
-for it:
+A value repeated at the top of a later page is followed by a continuation
+mark, "S001 (continued)", and the column is wide enough for the marked
+value on every page. The `tabtibble_topic_continued` attribute of the table
+gives another mark, or `""` for none:
 
 ```{r topic-continued-example}
-attr(conc, "tabtibble_topic_continued") <- "(continued)"
+conc_cont <- conc
+attr(conc_cont, "tabtibble_topic_continued") <- "(cont.)"
+conc_plain <- conc
+attr(conc_plain, "tabtibble_topic_continued") <- ""
 ```
 
-The other layout, `tabtibble_topic_layout = "header"`, takes the topic
-columns out of the table and writes their values on one line above each
+A topic value is kept in one piece. If a table is so wide that Typst has to
+narrow a topic column, its values wrap and every row of the table is as
+tall as its wrapped topic value; and a table whose topic column would be
+narrower than a word of its values, or whose topic value would be taller
+than a page, is refused when it is compiled, with an error that says so.
+The way out of both is the heading line.
+
+`tabtibble_topic_layout = "header"` takes the topic columns out of the
+table's columns and writes their values in a heading line above each
 group's rows, at the left of the table ("S001", or with several topic
 columns "A, S001"). That line repeats under the column header on every page
-the group continues onto. It leaves the whole width of the page to the
-other columns, at the cost of a line for each group and each page:
+the group continues onto, there with the mark at its end ("A, S001
+(continued)"). It leaves the whole width of the page to the other columns,
+at the cost of a line for each group and each page:
 
 ```{r topic-layout-example}
 conc_header <- conc
-attr(conc_header, "tabtibble_topic_continued") <- NULL
 attr(conc_header, "tabtibble_topic_layout") <- "header"
 ```
 
@@ -166,7 +176,8 @@ line and keep the others as columns. Give `tabtibble_topic_layout` one
 value for each topic column, in their order or named by them. Here the part
 is in the heading line ("part: A") and the subject stays a column; under
 each new part the subjects start again, and on a page the table continues
-onto both the heading line and the subject are repeated:
+onto both the heading line and the subject are repeated, each with the
+mark:
 
 ```{r topic-mixed-example}
 conc_parts <-

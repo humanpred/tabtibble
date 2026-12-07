@@ -1,17 +1,47 @@
 # tabtibble 0.0.2.9001
 
-* A table too wide to give every topic column a column can put its
-  outermost topic columns in the heading line and keep the others as
-  columns: `tabtibble_topic_layout` takes one value for each topic column,
-  in their order or named by them, such as `c("header", "column")` or
-  `c(Part = "header", Subject = "column")`. The heading line ("Part: P1")
-  repeats at the top of every page the group continues onto, as do the
-  values of the columns under it, and under each new heading line the
-  columns' groups start again. A single `"column"` or `"header"` still
-  places every topic column. Only the outermost topic columns can be in the
-  heading line; any other choice is an error.
-* A topic header line writes a value with nothing to show as "(missing)"
-  when it is missing and "(blank)" when it is empty ("Part: A, Subject:
+* The `"typst"` backend shows the topic columns of a table (`topic_cols`)
+  in three forms, chosen with the `tabtibble_topic_layout` attribute of the
+  table:
+  * every topic column a column at the left of the table, as LaTeX's
+    TopicLongTable does (`"column"`, the new default): a topic value is
+    printed in the first row of its group and again in the first row of
+    each page (or page column) the group continues onto, and nowhere else;
+  * every topic column in a heading line above each group's rows
+    (`"header"`): one line at the left of the table with the topic values,
+    outer to inner ("A, S001", or "Part: A, Subject: S001" with
+    `tabtibble_topic_labels`), which takes no column width and repeats at
+    the top of each page the group continues onto. Before, each topic
+    column had a line of its own, and the lines were right-aligned when the
+    table's first column was numeric;
+  * the outermost topic columns in the heading line and the others as
+    columns, for a table too wide to give every topic column a column: one
+    value for each topic column, in their order or named by them, such as
+    `c("header", "column")` or `c(Part = "header", Subject = "column")`.
+    Under each new heading line the columns' groups start again, and on a
+    page the table continues onto both are repeated. Only the outermost
+    topic columns can be in the heading line; any other choice is an error.
+
+  A table that set `tabtibble_topic_labels` therefore now gets the column
+  layout by default, and that attribute is read only for the heading line.
+  A missing topic value is now a group of its own rather than an error.
+* A topic value or a heading line repeated at the top of a page is followed
+  by a continuation mark, "(continued)": "S001 (continued)", "Part: A,
+  Subject: S001 (continued)". The first one of a group has no mark, and a
+  repeated heading line has it once, at its end. The
+  `tabtibble_topic_continued` attribute of a table gives another mark, or
+  `""` for none. A topic column is as wide as its marked values need on
+  every page, so a repeat does not wrap where the value it repeats did not.
+* A topic value shown in a column is kept in one piece on one page, and
+  every row of its group keeps the room it takes: where Typst has to narrow
+  a topic column and the values wrap, the rows are as tall as the wrapped
+  value. A table whose topic value is taller than a page has room for, or
+  whose topic column is narrower than the longest word of its values or of
+  the mark, is refused with a Typst compile error that says what to do
+  (more width, shorter values, or topic columns in the heading line),
+  instead of being laid out wrongly.
+* A heading line writes a value with nothing to show as "(missing)" when it
+  is missing and "(blank)" when it is empty ("Part: A, Subject:
   (missing)"). Before, the place was left empty (", c"), and a line of only
   such values made Typst warn about emphasis with no text in it.
 * Text in a table, a column name, a topic value or a caption now renders as
@@ -22,32 +52,6 @@
   `'` and `"` typographic quotes. In the `"typst"` backend a number's or a
   date's `-` was shown as a minus sign (U+2212, which does not paste back
   as a number); it is now the hyphen-minus R wrote.
-* The `"typst"` backend keeps each topic column as a column at the left of
-  the table, as LaTeX's TopicLongTable does: a topic value is printed in the
-  first row of its group and again in the first row of each page (or page
-  column) the group continues onto, and nowhere else. Set the
-  `tabtibble_topic_continued` attribute on a table to mark the repeated
-  value (`"(continued)"` prints "S001 (continued)"). This is the new default
-  layout for `topic_cols`; set the `tabtibble_topic_layout` attribute to
-  `"header"` for the topic values in a header line above each group
-  instead, which takes no column width. A table that set
-  `tabtibble_topic_labels` therefore now gets the column layout by default,
-  and that attribute is read only by the header layout. A missing topic
-  value is now a group of its own rather than an error.
-* In the column layout a topic value is kept in one piece on one page, and
-  every row of its group keeps the room it takes: where Typst has to narrow
-  a topic column and the values wrap, the rows are as tall as the wrapped
-  value. A table whose topic value is taller than a page has room for, or
-  whose topic column is narrower than the longest word of its values or of
-  the mark, is refused with a Typst compile error that says what to do
-  (more width, shorter values, or the header layout), instead of being laid
-  out wrongly.
-* In the `"header"` topic layout, the `"typst"` backend shows a table's
-  topic values on one line at the left of the table ("A, S001", or
-  "Part: A, Subject: S001" with `tabtibble_topic_labels`), repeated at the
-  top of each page the group continues onto. Before, each topic column had
-  a line of its own, and the lines were right-aligned when the table's
-  first column was numeric.
 * The `"typst"` backend frames each table's data with a rule under the
   column header (repeated with the header on every page) and one at the end
   of the table. Attributes on a table adjust it further:

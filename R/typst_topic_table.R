@@ -1,17 +1,64 @@
 # The "typst" backend: a hand-written raw Typst `#table(...)` (no new
 # dependency). A `topic_cols` group's values are printed once for the group
-# and again at the top of each page the group continues onto, in one of two
-# layouts, both verified against Typst 0.14.2 and 0.15.1:
+# and again at the top of each page the group continues onto, each topic
+# column in one of two places, both verified against Typst 0.14.2 and
+# 0.15.1:
 #
-# * "column" reproduces LaTeX's TopicLongTable: each topic column stays a
+# * "column" reproduces LaTeX's TopicLongTable: the topic column stays a
 #   column at the left of the table, and its value is printed in the group's
 #   first row and in the first row of each page (or page column) the group
 #   continues onto. Typst has no table element that does this, so each topic
 #   cell decides for itself, from where it and the cell above it were laid
 #   out (see `.typst_topic_column_defs()`).
-# * "header" writes the values on one line above the group's rows, as a
+# * "header" writes the value in the heading line above the group's rows, a
 #   `table.header(level: 2, ...)` row, which Typst repeats under the column
-#   header.
+#   header (see `.typst_topic_line_defs()` for how a repeat is marked).
+
+# The definition of the continuation mark, which the functions of the topic
+# columns and of the heading line both use.
+#
+# @param continued The escaped continuation mark, or `""` for none. It
+#   follows a repeated value after a space.
+# @returns One line of Typst source.
+# @keywords internal
+.typst_topic_continued_def <- function(continued) {
+  sprintf("#let tabtibble-topic-continued = [%s]", if (nzchar(continued)) paste0(" ", continued) else "")
+}
+
+# The Typst functions behind the mark of a repeated heading line, written
+# before each table that has a heading line and a mark.
+#
+# Typst repeats a `table.header` row as it is, so the row has to find out
+# for itself whether it is a repeat. Each heading line has the number of its
+# group, and a state holds the number of the line laid out last: a line that
+# finds its own number there is a repeat (`tabtibble-topic-line`). The state
+# is cleared before the table, so that a table's first line is never taken
+# for a repeat of a line of the table before it.
+#
+# As in a topic column, what a line shows cannot change the layout it was
+# decided from: every line has the mark in the flow, hidden, and a repeat
+# places the visible mark exactly over it (after a hidden copy of the line's
+# text, which puts it there also where the line wraps). So the room for the
+# mark is the same on every page, and a repeat cannot wrap where the first
+# line did not. The repeat's mark is a PDF artifact, as the repeated header
+# row it stands in is.
+#
+# @returns A character vector of Typst source lines.
+# @keywords internal
+.typst_topic_line_defs <- function() {
+  c(
+    "#let tabtibble-topic-line-shown = state(\"tabtibble-topic-line-shown\", none)",
+    "#let tabtibble-topic-line(group, body) = {",
+    "  context if tabtibble-topic-line-shown.get() == group {",
+    "    place(top + left, pdf.artifact(hide(body) + strong(tabtibble-topic-continued)))",
+    "  }",
+    "  tabtibble-topic-line-shown.update(group)",
+    "  body",
+    "  hide(strong(tabtibble-topic-continued))",
+    "}",
+    "#tabtibble-topic-line-shown.update(none)"
+  )
+}
 
 # The Typst functions behind the "column" topic layout, written before each
 # table that uses it.
@@ -59,6 +106,10 @@
 # The repeated value is a PDF artifact, like a repeated table header: a
 # screen reader reads each value once, in its group's first row.
 #
+# The mark is part of the hidden value of every cell that could show a
+# repeat, so the width a topic column takes is that of its marked values on
+# every page: a repeat cannot wrap where the value it repeats did not.
+#
 # @param continued The escaped continuation mark, or `""` for none. It
 #   follows a repeated value.
 # @param topic_cols The names of the topic columns shown as columns, for
@@ -69,7 +120,7 @@
 # @keywords internal
 .typst_topic_column_defs <- function(continued, topic_cols, words) {
   c(
-    sprintf("#let tabtibble-topic-continued = [%s]", if (nzchar(continued)) paste0(" ", continued) else ""),
+    .typst_topic_continued_def(continued),
     sprintf("#let tabtibble-topic-names = (%s)", paste0(.typst_string(topic_cols), ",", collapse = " ")),
     "#let tabtibble-topic-words = (",
     paste0("  ", words, ","),
@@ -451,28 +502,19 @@ resolve_typst_topic_layout <- function(topic_layout = NULL, topic_cols = charact
 
 #' Resolve the mark that follows a topic value repeated on a later page
 #'
-#' @param topic_continued `NULL` (no mark), or the
-#'   `"tabtibble_topic_continued"` attribute: a single string, such as
-#'   `"(continued)"`.
-#' @param topic_layout The table's topic layout, from
-#'   `resolve_typst_topic_layout()`. Only a topic column shown as a column
-#'   can mark a repeated value: Typst repeats the heading line itself.
+#' @param topic_continued `NULL` (the default mark, `"(continued)"`), or the
+#'   `"tabtibble_topic_continued"` attribute: a single string, the mark;
+#'   `""` for no mark.
 #' @returns The mark, escaped for Typst, or `""` for none.
 #' @keywords internal
-resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout = "column") {
+resolve_typst_topic_continued <- function(topic_continued = NULL) {
   if (is.null(topic_continued)) {
-    return("")
+    return("(continued)")
   }
   if (!is.character(topic_continued) || length(topic_continued) != 1 || is.na(topic_continued)) {
-    stop("`tabtibble_topic_continued` must be a single string.", call. = FALSE)
+    stop("`tabtibble_topic_continued` must be a single string (\"\" for no mark).", call. = FALSE)
   }
-  if (length(topic_layout) > 0 && !any(topic_layout == "column")) {
-    stop(
-      "`tabtibble_topic_continued` needs a topic column shown as a column: a repeated topic heading line cannot be marked.",
-      call. = FALSE
-    )
-  }
-  escape_typst(topic_continued)
+  escape_typst(trimws(topic_continued))
 }
 
 #' Render a data.frame as a raw Typst table, with optional repeating topic values
@@ -496,9 +538,9 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
 #'   value is printed in the first row of its group, and in the first row of
 #'   each page (or page column) the group continues onto, and nowhere else.
-#'   The repeated value is the value alone, or the value and a mark when the
-#'   `"tabtibble_topic_continued"` attribute gives one (`"(continued)"`
-#'   prints "S001 (continued)"); a mark widens the column to fit it. Every
+#'   The repeated value is followed by the continuation mark ("S001
+#'   (continued)"), and the column is as wide as its marked values need on
+#'   every page, so a repeat does not wrap where the value did not. Every
 #'   row of a group keeps the room its topic value takes, so where Typst has
 #'   to narrow a topic column and its values wrap, each row of the table is
 #'   as tall as its wrapped value. A topic value is kept in one piece on one
@@ -514,9 +556,16 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #'   columns. These topic columns take no width of their own. A value with
 #'   nothing to show is written "(missing)" when it is missing and "(blank)"
 #'   when it is empty, as an empty place in a line says nothing (in a
-#'   column, an empty cell does). A heading line is never left alone at the
-#'   bottom of a page -- Typst keeps a `table.header` row with at least the
-#'   row after it, verified against a render long enough to force the break.
+#'   column, an empty cell does). Repeated at the top of a page the group
+#'   continues onto, the line ends with the continuation mark, once ("Part:
+#'   A, Subject: S001 (continued)"). A heading line is never left alone at
+#'   the bottom of a page -- Typst keeps a `table.header` row with at least
+#'   the row after it, verified against a render long enough to force the
+#'   break.
+#'
+#' The continuation mark is "(continued)". The `"tabtibble_topic_continued"`
+#' attribute of `x` gives another, as a single string, or `""` for no mark:
+#' a repeated value is then the value alone.
 #'
 #' The three forms this gives:
 #'
@@ -531,7 +580,7 @@ resolve_typst_topic_continued <- function(topic_continued = NULL, topic_layout =
 #'   `"header"` values come first); anything else is an error. Under each
 #'   new heading line the columns' groups start again, and on a page the
 #'   table continues onto both the heading line and the columns' values are
-#'   repeated.
+#'   repeated, each with the mark.
 #'
 #' Other attributes of `x` adjust the table. Those for columns are for the
 #' data columns (the columns not in `topic_cols`):
@@ -572,7 +621,7 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
   }
   topic_labels <- resolve_typst_topic_labels(attr(x, "tabtibble_topic_labels", exact = TRUE))
   topic_layout <- resolve_typst_topic_layout(attr(x, "tabtibble_topic_layout", exact = TRUE), topic_cols)
-  topic_continued <- resolve_typst_topic_continued(attr(x, "tabtibble_topic_continued", exact = TRUE), topic_layout)
+  topic_continued <- resolve_typst_topic_continued(attr(x, "tabtibble_topic_continued", exact = TRUE))
   n_topic <- length(topic_cols)
   # The topic columns written in the heading line, and those written as
   # columns before the data columns.
@@ -608,10 +657,14 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
   line <- seq_len(n_line)
   lead <- n_line + seq_len(n_lead)
 
-  cat("```{=typst}\n")
   # The Typst functions of the topic columns are written only where there is
-  # a topic cell to call them.
-  if (n_row > 0 && n_lead > 0) {
+  # a topic cell to call them, and those of the heading line only where
+  # there is a heading line and a mark for its repeats.
+  topic_cells <- n_row > 0 && n_lead > 0
+  marked_lines <- n_row > 0 && n_line > 0 && nzchar(topic_continued)
+
+  cat("```{=typst}\n")
+  if (topic_cells) {
     words <- vapply(
       lead,
       function(lvl) .typst_topic_words(topic_values[[lvl]], changes[, lvl], topic_continued),
@@ -619,6 +672,14 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
     )
     cat(.typst_topic_column_defs(topic_continued, lead_cols, words), sep = "\n")
     header_cells[seq_len(n_lead)] <- sprintf("tabtibble-topic-head(%d)%s", seq_len(n_lead), header_cells[seq_len(n_lead)])
+  }
+  if (marked_lines) {
+    if (!topic_cells) {
+      cat(.typst_topic_continued_def(topic_continued), "\n", sep = "")
+    }
+    cat(.typst_topic_line_defs(), sep = "\n")
+    # The number of each row's heading-line group.
+    line_group <- cumsum(changes[, n_line])
   }
   cat("#table(\n")
   cat("  columns: ", columns, ",\n", sep = "")
@@ -639,9 +700,11 @@ render_typst_table <- function(x, topic_cols = character(0), ...) {
         # alignment of the first column it covers (right, for a numeric
         # column).
         missing <- vapply(topic_cols[line], function(cn) is.na(x[[cn]][i]), logical(1))
+        text <- paste0("[*", .typst_topic_line(topic_names[line], values[line], topic_labels, missing), "*]")
         cat(
-          "  table.header(level: 2, table.cell(colspan: ", n_lead + n_col, ", align: left)[*",
-          .typst_topic_line(topic_names[line], values[line], topic_labels, missing), "*]),\n",
+          "  table.header(level: 2, table.cell(colspan: ", n_lead + n_col, ", align: left",
+          if (marked_lines) sprintf(", tabtibble-topic-line(%d)%s)", line_group[[i]], text) else paste0(")", text),
+          "),\n",
           sep = ""
         )
       }
