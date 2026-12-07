@@ -150,12 +150,20 @@ conc_plain <- conc
 attr(conc_plain, "tabtibble_topic_continued") <- ""
 ```
 
+The mark has a cost. Every row that could show a repeat keeps the room of
+its marked value, whether or not the table ever runs onto a second page: a
+topic column whose groups have more than one row is as wide as its marked
+values, also in a table of one page.
+
 A topic value is kept in one piece. If a table is so wide that Typst has to
-narrow a topic column, its values wrap and every row of the table is as
-tall as its wrapped topic value; and a table whose topic column would be
-narrower than a word of its values, or whose topic value would be taller
-than a page, is refused when it is compiled, with an error that says so.
-The way out of both is the heading line.
+narrow a topic column, its marked values wrap and every row of the table is
+as tall as its wrapped marked value; and a table whose topic column would
+be narrower than a word of its values or of the mark, or whose topic value
+would be taller than a page, is refused when it is compiled, with an error
+that names the table and the column and says what to do. When it is the
+mark that does not fit, or the mark that makes the rows tall, the way out
+is a shorter mark or none (`tabtibble_topic_continued = ""`). Otherwise it
+is more width for the table, shorter values, or the heading line.
 
 `tabtibble_topic_layout = "header"` takes the topic columns out of the
 table's columns and writes their values in a heading line above each
@@ -169,6 +177,11 @@ at the cost of a line for each group and each page:
 conc_header <- conc
 attr(conc_header, "tabtibble_topic_layout") <- "header"
 ```
+
+A heading line is never refused, and has limits of its own. Typst lays it
+out like any header row: a word in it that is wider than the table runs
+over the table's edge, and a line so tall that it leaves no room for a row
+under it on a page runs off the page.
 
 A table with several topic columns can do both: when there is not room to
 give every topic column a column, put the outermost ones in the heading

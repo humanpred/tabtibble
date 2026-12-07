@@ -33,20 +33,29 @@
   `""` for none. Every row that could show a repeat keeps the room its
   marked value takes, on every page: a topic column is as wide as its
   marked values need, and a page with a repeat is laid out like one
-  without.
+  without. That room is taken whether or not anything is repeated, so the
+  mark has a cost also in a table of one page: a topic column with a group
+  of more than one row is as wide as its marked values.
 * A topic value shown in a column is kept in one piece on one page and is
   not hyphenated. Where Typst has to narrow a topic column, its marked
   values wrap between words and the rows are as tall as the wrapped marked
-  value (topic columns in the heading line, or no mark, bring the rows back
-  to one line). A table whose topic value is taller than a page has room for, or
+  value. A table whose topic value is taller than a page has room for, or
   whose topic column is narrower than the longest word of its values or of
-  the mark, is refused with a Typst compile error that says what to do
-  (more width, shorter values, or topic columns in the heading line),
-  instead of being laid out wrongly.
+  the mark, is refused with a Typst compile error, instead of being laid
+  out wrongly. The error names the table (by its caption) and the column,
+  says whether it is a value or the mark that does not fit, and says what
+  to do: a shorter mark or none (`tabtibble_topic_continued = ""`) when the
+  mark is in the way, which it can be in a table of one page too;
+  otherwise more width, shorter values, or topic columns in the heading
+  line.
 * A heading line writes a value with nothing to show as "(missing)" when it
   is missing and "(blank)" when it is empty ("Part: A, Subject:
   (missing)"). Before, the place was left empty (", c"), and a line of only
   such values made Typst warn about emphasis with no text in it.
+* A heading line is never refused, which is its limit, as it was before
+  these changes: Typst lays it out like any header row, so a word in it
+  wider than the table runs over the table's edge, and a line so tall that
+  it leaves no room for a row under it on a page runs off the page.
 * Text in a table, a column name, a topic value or a caption now renders as
   the characters it is made of. Before, Typst read more of it as markup
   than was escaped: a `//` started a comment and the rest of the cell was

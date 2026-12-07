@@ -625,16 +625,20 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   (continued)"). Every row that could show a repeat keeps the room its
 #'   marked value takes, on every page, so the column is as wide as its
 #'   marked values need and a page with a repeat is laid out like one
-#'   without. Where Typst has to narrow a topic column, its marked values
-#'   wrap, between words (a topic value is not hyphenated), and each row of
-#'   the table is as tall as its wrapped marked value: put topic columns in
-#'   the heading line, or drop the mark, to get the rows back to one line.
-#'   A topic value is kept in one piece on one
-#'   page. The table is refused, with a Typst compile error that says so,
-#'   when a topic value is taller than a page has room for, or when a topic
-#'   column is narrower than the longest word of its values or of the mark:
-#'   give the table more width, shorten the values, or move topic columns to
-#'   the heading line.
+#'   without. That room is taken whether or not anything is repeated: a
+#'   topic column with a group of more than one row is as wide as its
+#'   marked values also in a table of one page. Where Typst has to narrow a
+#'   topic column, its marked values wrap, between words (a topic value is
+#'   not hyphenated), and each row of the table is as tall as its wrapped
+#'   marked value. A topic value is kept in one piece on one page. The
+#'   table is refused, with a Typst compile error that names the table (by
+#'   its caption) and the column, when a topic value is taller than a page
+#'   has room for, or when a topic column is narrower than the longest word
+#'   of its values or of the mark. The mark alone can therefore make rows
+#'   taller or a table refused, on one page as on many: a shorter mark, or
+#'   none (`"tabtibble_topic_continued"` of `""`), is the way out then, and
+#'   the error says so. Otherwise give the table more width, shorten the
+#'   values, or move topic columns to the heading line.
 #' * `"header"` puts the topic column in the heading line: one line above
 #'   the group's rows with the values of all the topic columns that are in
 #'   it, outer to inner, separated by ", " and left-aligned, as a repeating
@@ -647,7 +651,10 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   A, Subject: S001 (continued)"). A heading line is never left alone at
 #'   the bottom of a page -- Typst keeps a `table.header` row with at least
 #'   the row after it, verified against a render long enough to force the
-#'   break.
+#'   break. A heading line is never refused, and that is its limit: Typst
+#'   lays it out like any header row, so a word in it wider than the table
+#'   runs over the table's edge, and a line so tall that it leaves no room
+#'   for a row under it on a page runs off the page.
 #'
 #' The continuation mark is "(continued)". The `"tabtibble_topic_continued"`
 #' attribute of `x` gives another, as a single string, or `""` for no mark:
