@@ -126,6 +126,15 @@ test_that("escape_typst leaves ordinary text untouched, and missing and empty te
   expect_identical(escape_typst(character(0)), character(0))
 })
 
+test_that("escape_typst writes a line end, with the spaces and line ends around it, as one space", {
+  expect_identical(escape_typst("a\nb"), "a b")
+  # A blank line, empty or of spaces only, is no paragraph break.
+  expect_identical(escape_typst(c("a\n\nb", "a\n \t\nb", "a \r\n\r\n b")), c("a b", "a b", "a b"))
+  expect_identical(escape_typst("\na\n"), " a ")
+  # Spaces that are not at a line end are left as they are.
+  expect_identical(escape_typst("a  b\tc"), "a  b\tc")
+})
+
 test_that("escape_typst_df escapes character and factor columns only", {
   d <- data.frame(
     chr = "a*b",

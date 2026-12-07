@@ -54,7 +54,10 @@
   heading, `~` a no-break space, `--` and `...` a dash and an ellipsis, and
   `'` and `"` typographic quotes. In the `"typst"` backend a number's or a
   date's `-` was shown as a minus sign (U+2212, which does not paste back
-  as a number); it is now the hyphen-minus R wrote.
+  as a number); it is now the hyphen-minus R wrote. A line end in a text is
+  shown as a space, as a run of spaces is; a blank line in a column name or
+  in a topic value of a heading line used to stop the compile ("unclosed
+  delimiter").
 * The `"typst"` backend frames each table's data with a rule under the
   column header (repeated with the header on every page) and one at the end
   of the table. Attributes on a table adjust it further:

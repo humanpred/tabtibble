@@ -104,8 +104,13 @@ derive_label <- function(caption) {
 #' numbered list), so that a text renders as the characters it is made of:
 #' a `//` does not start a comment that swallows the rest of a cell, a
 #' leading `-` is not a bullet, `-1.5` keeps its hyphen-minus, and quotes
-#' stay straight. Whitespace is not covered: Typst markup, like markdown,
-#' shows a run of spaces or a line break as one space.
+#' stay straight.
+#'
+#' Whitespace is the exception: Typst markup, like markdown, shows a run of
+#' spaces as one space. A line end, with the spaces and line ends around it,
+#' is written as one space as well, so that a blank line in a text is not a
+#' paragraph break, which would end the bold text of a column header or of a
+#' heading line in the middle (an "unclosed delimiter" to Typst).
 #'
 #' The same escapes work where the text is embedded in the surrounding
 #' Quarto/Pandoc markdown (captions) or handed to `knitr::kable()` /
@@ -118,9 +123,11 @@ derive_label <- function(caption) {
 #' `gt`/`flextable` output would double-escape.
 #'
 #' @param x A character vector.
-#' @returns `x` with each special character backslash-escaped.
+#' @returns `x` with each special character backslash-escaped, and each line
+#'   end made a space.
 #' @keywords internal
 escape_typst <- function(x) {
+  x <- gsub("[ \t]*[\r\n][ \t\r\n]*", " ", x)
   for (ch in .typst_specials) {
     x <- gsub(ch, paste0("\\", ch), x, fixed = TRUE)
   }

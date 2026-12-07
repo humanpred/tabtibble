@@ -314,7 +314,11 @@ markup_triggers <- c(
   # links
   "https://example.com/x", "http://a.b", "see https://x.y.",
   # punctuation that is not markup, and text outside ASCII
-  "100%", "a & b", "a:b", "(c)", "x^2", "a|b", "{x}", "a;b", "!", "\u00b5g/mL", "na\u00efve caf\u00e9", "\u03b1\u2013\u03b2"
+  "100%", "a & b", "a:b", "(c)", "x^2", "a|b", "{x}", "a;b", "!", "\u00b5g/mL", "na\u00efve caf\u00e9", "\u03b1\u2013\u03b2",
+  # line ends, which markup shows as one space, as it does a run of spaces:
+  # a blank line among them would otherwise end a paragraph, and with it
+  # the strong text of a column header or of a heading line
+  "a\nb", "a\n\nb", "a\n \nb", "a \r\n\r\n b"
 )
 
 # A text as a PDF's words give it back: the words, one space between them.
@@ -328,9 +332,12 @@ line_text <- function(page, y, drop = character(0)) {
   paste(words[!(words %in% drop)], collapse = " ")
 }
 
-test_that("the markup triggers are distinct texts", {
+# What each text is shown as: its words, one space apart.
+markup_shown <- squish(markup_triggers)
+
+test_that("the markup triggers are distinct texts, shown as given but for their line ends", {
   expect_identical(anyDuplicated(markup_triggers), 0L)
-  expect_identical(squish(markup_triggers), markup_triggers)
+  expect_identical(markup_shown[markup_shown != markup_triggers], rep("a b", 4))
 })
 
 test_that("a data cell shows every text as the characters given", {
@@ -338,7 +345,7 @@ test_that("a data cell shows every text as the characters given", {
   d <- data.frame(id = sprintf("r%03d", seq_along(markup_triggers)), value = markup_triggers)
   page <- compile_typst_table(d, page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
   shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
-  expect_identical(unname(shown), markup_triggers)
+  expect_identical(unname(shown), markup_shown)
 })
 
 test_that("a number and a date are shown as R formats them", {
@@ -360,7 +367,7 @@ test_that("a topic value in its column shows every text as the characters given"
   attr(d, "tabtibble_topic_continued") <- ""
   page <- compile_typst_table(d, "topic", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
   shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
-  expect_identical(unname(shown), markup_triggers)
+  expect_identical(unname(shown), markup_shown)
 })
 
 test_that("a topic value in the heading line shows every text as the characters given", {
@@ -373,7 +380,7 @@ test_that("a topic value in the heading line shows every text as the characters 
   expect_identical(length(heights), 1L + 2L * nrow(d))
   expect_identical(vapply(heights[2 * seq_len(nrow(d)) + 1], function(y) line_text(page, y), character(1)), d$id)
   shown <- vapply(heights[2 * seq_len(nrow(d))], function(y) line_text(page, y), character(1))
-  expect_identical(shown, markup_triggers)
+  expect_identical(shown, markup_shown)
 })
 
 test_that("a column header shows every text as the characters given", {
@@ -392,7 +399,7 @@ test_that("a column header shows every text as the characters given", {
     function(j) paste(header$text[column == j][order(header$x[column == j])], collapse = " "),
     character(1)
   )
-  expect_identical(shown, markup_triggers)
+  expect_identical(shown, markup_shown)
 })
 
 test_that("the continuation mark shows every text as the characters given", {
@@ -420,7 +427,7 @@ test_that("the continuation mark shows every text as the characters given", {
     },
     character(1)
   )
-  expect_identical(shown, markup_triggers)
+  expect_identical(shown, markup_shown)
 })
 
 test_that("a topic header line names a missing and an empty value, and compiles without a warning", {
