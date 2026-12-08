@@ -1248,7 +1248,11 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   its caption) and the column, when a topic value is taller than a page
 #'   has room for, or when a topic column is narrower than the longest word
 #'   of its values: give the table more width, shorten the values, or move
-#'   topic columns to the heading line.
+#'   topic columns to the heading line. The words are measured as the
+#'   table's body shows them, so a rule of the document for the column
+#'   header's row (bold, a larger size) does not change whether a column is
+#'   wide enough for its values; the `"auto"` layout measures them the same
+#'   way.
 #' * `"header"` puts the topic column in the heading line: one line above
 #'   the group's rows with the values of all the topic columns that are in
 #'   it, outer to inner, separated by ", " and left-aligned, as a repeating

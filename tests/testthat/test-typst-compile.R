@@ -1470,3 +1470,41 @@ test_that("a table measured from its cells has its column header in the header's
   expect_table_width(d, topics, "208.31pt", from = "cells", page = c(page, bold_header_row))
   expect_table_width(d, topics, "133.68pt", from = "cells", page = c(page, small_header_row))
 })
+
+test_that("a rule for the column header's row that widens its text does not make a topic column's words refused", {
+  skip_typst_compile_tests()
+  # A topic column's values show in the body, and their words are checked
+  # as the body shows them, by the check and by the "auto" probe alike; a
+  # rule for the header's row does not apply to them.
+  d <- data.frame(T1 = sprintf("L1%s%d", strrep("v", 6), (0:11) %/% 4))
+  for (j in 1:5) d[[sprintf("Concentration%d", j)]] <- (1:12) %% 7 + j
+  d$id <- sprintf("r%02d", 1:12)
+  rules <- c(
+    "#show table.cell.where(y: 0): strong",
+    "#show table.cell.where(y: 0): set text(weight: \"bold\")",
+    "#show table.cell.where(y: 0): set text(size: 14pt)",
+    "#show table.cell.where(y: 0): set text(weight: \"bold\", size: 16pt)"
+  )
+  for (rule in rules) {
+    for (width in c(5.5, 6.5, 7.5, 8.5, 10)) {
+      page <- c(sprintf("#set page(width: %sin, height: 11in, margin: 1.25in)", width), rule, "#set text(size: 11pt)")
+      auto <- d
+      attr(auto, "tabtibble_topic_layout") <- "auto"
+      # The "auto" table is never refused, and is the table its form gives.
+      found <- compile_typst_forms(c(page, typst_table_source(auto, "T1")))
+      form <- if (found$forms$heading == "T1") 1L else 0L
+      forced <- d
+      attr(forced, "tabtibble_topic_layout") <- form_layout(form, 1L)
+      alone <- compile_typst(c(page, typst_table_source(forced, "T1")))
+      expect_silent_typst_compile(alone)
+      expect_identical(word_places(found$pages), word_places(alone$pages))
+    }
+  }
+  # A "column" table whose values fit their column is not refused under a
+  # rule that makes the header's text wider than the values.
+  wide_header <- d[c("T1", "Concentration1", "id")]
+  expect_silent_typst_compile(compile_typst(c(
+    "#set page(width: 4.5in, height: 6in, margin: 0.5in)", "#show table.cell.where(y: 0): set text(size: 20pt)",
+    "#set text(size: 11pt)", typst_table_source(wide_header, "T1")
+  )))
+})

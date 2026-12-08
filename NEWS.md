@@ -127,6 +127,18 @@
   named as its rows' markers are, and removes it after its last row, so
   the record holds only the tables being laid out (one entry for a table
   in the page header, however many pages it is on).
+* A table with topic columns no longer measures its values' words in the
+  column header's style. The check that refuses a topic column narrower
+  than the longest word of its values measured those words inside the
+  column's header cell, where a rule of the document for the header's row
+  applies, while the values show in the body. Under a rule that widens the
+  header row's text (`#show table.cell.where(y: 0): strong`, bold, a larger
+  size) an `"auto"` table could be refused (its probe measured the words as
+  the body shows them and took a form the check then refused), and a
+  `"column"` table could be refused although its values fit their column.
+  The words are now measured as the body shows them, by one definition
+  (`tabtibble-topic-word-width`) that the check and the `"auto"` probe both
+  use, and the check is in the column's cell of the table's first row.
 
 # tabtibble 0.0.2.9002
 
