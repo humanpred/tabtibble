@@ -20,7 +20,13 @@ test_that("the facts a page wrapper reads of a table are its forms, columns and 
   expect_identical(m[c("n_topic", "first", "last", "auto", "rows")], list(n_topic = 2L, first = 0L, last = 2L, auto = TRUE, rows = 6L))
   expect_identical(m$topic_cols, c("Part", "Subject"))
   expect_identical(m$data_cols, "x y")
-  expect_identical(m$data_words, "([x], [y], [1], [2], [3], [4], [5], [6],)")
+  expect_identical(m$data_words, "([1], [2], [3], [4], [5], [6],)")
+  # Every column's header words, strong as the header writes them.
+  expect_identical(m$head_words, c("([*Part*],)", "([*Subject*],)", "([*x*], [*y*],)"))
+  # A raw column's cells are markup: only its header's words.
+  raw <- data.frame(a = c("#strong[one two]", "x"), b = 1:2)
+  attr(raw, "tabtibble_typst_raw") <- "a"
+  expect_identical(.typst_table_parts(raw)$member$data_words[[1]], "()")
   # A layout given is one form; a table whose every column is a topic
   # column keeps the innermost one a column.
   attr(d, "tabtibble_topic_layout") <- c("header", "column")
@@ -52,7 +58,8 @@ test_that("a plain table's member binds the table and writes it as it is", {
       "  )",
       "  (",
       "    whole: form => whole, topics: 0, first: 0, last: 0, topic-words: (), topic-values: (),",
-      "    data-words: (([a], [x], [y], [z],), ([n], [1.5], [\\u{2212}2],),),",
+      "    data-words: (([x], [y], [z],), ([1.5], [\\u{2212}2],),),",
+      "    head-words: (([*a*],), ([*n*],),),",
       "    names: (\"a\", \"n\",),",
       "    caption: \"T\", label: \"tbl-t\",",
       "    write: decision => whole,",
@@ -60,7 +67,7 @@ test_that("a plain table's member binds the table and writes it as it is", {
       "}"
     )
   )
-  expect_match(.typst_page_member(.typst_table_parts(d), "m")[[14]], "caption: none, label: none,", fixed = TRUE)
+  expect_true("    caption: none, label: none," %in% .typst_page_member(.typst_table_parts(d), "m"))
 })
 
 test_that("a topic table's member binds its own definitions and writes it in the form decided", {
@@ -82,7 +89,8 @@ test_that("a topic table's member binds its own definitions and writes it in the
       "    ),",
       "    topics: 1, first: 0, last: 1,",
       "    topic-words: tabtibble-topic-words, topic-values: tabtibble-topic-values,",
-      "    data-words: (([x], [1], [2], [3], [4], [5], [6],),),",
+      "    data-words: (([1], [2], [3], [4], [5], [6],),),",
+      "    head-words: (([*Part*],), ([*x*],),),",
       "    names: (\"Part\", \"x\",),",
       "    caption: none, label: none,"
     )
@@ -319,11 +327,23 @@ test_that("the heights and fits the decision is made from are those of the whole
     tables[[length(tables) + 1]] <- page_fixture("numbers")$d[seq_len(k)]
     topics[[length(topics) + 1]] <- character(0)
   }
-  for (page in c(page_letter, "#set page(paper: \"a4\", margin: (left: 10%, right: 2cm, top: 1in, bottom: 5%), columns: 2)")) {
-    m <- measured(tables, topics, page)
-    expect_true(all(m$staged))
-    expect_identical(m$height, m$whole)
-    expect_identical(m$fits, m$probe)
+  # A column header longer than its values, which wraps in a narrow column.
+  long_head <- notes_table(share = 2, words = 18)
+  names(long_head)[names(long_head) == "b"] <- "A very long name of a column of numbers"
+  tables[[length(tables) + 1]] <- long_head
+  topics[[length(topics) + 1]] <- character(0)
+  pages <- list(
+    letter = page_letter,
+    a4_two_columns = "#set page(paper: \"a4\", margin: (left: 10%, right: 2cm, top: 1in, bottom: 5%), columns: 2)",
+    # rules of the document for the column header's row: measured there
+    header_bold_small = c(page_letter, "#show table.cell.where(y: 0): set text(weight: \"bold\", size: 8pt)"),
+    header_large = c(page_letter, "#show table.cell.where(y: 0): set text(size: 14pt)")
+  )
+  for (nm in names(pages)) {
+    m <- measured(tables, topics, pages[[nm]])
+    expect_true(all(m$staged), label = nm)
+    expect_identical(m$height, m$whole, label = nm)
+    expect_identical(m$fits, m$probe, label = nm)
   }
 })
 

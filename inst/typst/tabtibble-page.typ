@@ -75,10 +75,13 @@
   set text(hyphenate: false)
   value
 })
+// The words of a form's columns, as a column's cells have them (topic values
+// and data values), and the words of its column header.
 #let tabtibble-page-words(m, form, column) = {
   let topics = m.topics - form
   if column < topics { m.topic-words.at(form + column) } else { m.data-words.at(column - topics) }
 }
+#let tabtibble-page-head-words(m, form, column) = m.head-words.at(form + column)
 #let tabtibble-page-insets() = {
   let inset = table.inset
   let get(key, fallback) = {
@@ -90,9 +93,17 @@
   let (l, r, t, b) = sides.map(side => (0% + side).length.to-absolute())
   (x: l + r, y: t + b)
 }
+// The width of a content in the column header's row of a table of `count`
+// columns, in column `column`, without the cell's insets: measured there, so
+// that a rule of the document for that row (or column) applies to it.
+#let tabtibble-page-in-header(count, column, body, insets) = {
+  let row = range(count).map(k => if k == column { body } else { [] })
+  measure(table(columns: count, column-gutter: 0pt, table.header(..row))).width - count * insets.x
+}
 // A form fits an area when no column is narrower than the longest word of
-// its values and no topic value, under the column header and the tallest
-// heading line, is taller than the area: measured on a probe of the form's
+// its values or of its header, and no topic value, under the column header
+// and the tallest heading line, is taller than the area: measured on a
+// probe of the form's
 // cells (as tabtibble's "auto" layout measures one). A form whose cells
 // cannot be read one by one fits where it has no topic column left as a
 // column, as tabtibble's "auto" layout takes such a table; nothing else of it
@@ -103,6 +114,11 @@
   let topics = m.topics - form
   if cells == none { return topics == 0 }
   let count = cells.count
+  let insets = tabtibble-page-insets()
+  let head-words = range(count).map(column => {
+    let words = tabtibble-page-head-words(m, form, column)
+    if insets == none { measure(stack(..words)).width } else { tabtibble-page-in-header(count, column, stack(..words), insets) }
+  })
   let probe = table(
     columns: whole.columns,
     ..cells.head,
@@ -115,7 +131,8 @@
     ..range(count).map(column => stack(
       block(height: 0pt, stack(..cells.columns.at(column))),
       layout(size => {
-        if measure(stack(..tabtibble-page-words(m, form, column))).width > size.width + 0.01pt {
+        let needed = calc.max(measure(stack(..tabtibble-page-words(m, form, column))).width, head-words.at(column))
+        if needed > size.width + 0.01pt {
           block(height: 1000000000pt)
         } else if column < topics {
           block(height: tabtibble-page-tallest(size.width, tabtibble-page-unhyphenated(m.topic-values.at(form + column))))
@@ -154,9 +171,10 @@
 }
 // What a form of a member is made of, measured once for every area: its
 // cells, each column's width without bounds and the width of its longest
-// word (both with the cells' insets). `staged` when the column widths can be
-// worked out here as Typst works them out, which the decision then uses
-// instead of measuring the whole table.
+// word (both with the cells' insets; the column header's measured in the
+// header's row). `staged` when the column widths can be worked out here as
+// Typst works them out, which the decision then uses instead of measuring
+// the whole table.
 #let tabtibble-page-prep(m, form) = {
   let whole = (m.whole)(form)
   let cells = tabtibble-page-cells(whole)
@@ -169,8 +187,13 @@
   if not readable { return (whole: whole, readable: false, staged: false) }
   let count = cells.count
   let body = range(count).map(j => measure(stack(..cells.columns.at(j))))
-  let natural = range(count).map(j => calc.max(body.at(j).width, measure(stack(..cells.heads.at(j))).width) + insets.x)
-  let words = range(count).map(j => measure(stack(..tabtibble-page-words(m, form, j))).width + insets.x)
+  let natural = range(count).map(j => {
+    calc.max(body.at(j).width, tabtibble-page-in-header(count, j, stack(..cells.heads.at(j)), insets)) + insets.x
+  })
+  let words = range(count).map(j => calc.max(
+    measure(stack(..tabtibble-page-words(m, form, j))).width,
+    tabtibble-page-in-header(count, j, stack(..tabtibble-page-head-words(m, form, j)), insets),
+  ) + insets.x)
   // A column whose every filled cell is one line: its stack is as tall as
   // its filled cells' lines (a filled cell is at least one line tall).
   let line = measure([x]).height
@@ -233,8 +256,8 @@
   if p.staged { tabtibble-page-try(m, p, form, area).fits } else { tabtibble-page-probe-fits(m, form, area) }
 }
 // Whether a form of a member, written in an area, has a column narrower than
-// the longest word of its values; `none` where its cells cannot be read one
-// by one.
+// the longest word of its values or header; `none` where its cells cannot be
+// read one by one.
 #let tabtibble-page-overruns(m, form, area) = {
   let p = tabtibble-page-prep(m, form)
   if not p.readable { return none }

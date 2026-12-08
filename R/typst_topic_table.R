@@ -759,6 +759,28 @@
   .typst_content_array(words[nzchar(words)])
 }
 
+# The words of escaped texts written strong (as a column header and a
+# heading line write them), as one Typst array of content.
+#
+# @param texts Escaped texts.
+# @returns A single string of Typst source.
+# @keywords internal
+.typst_strong_word_array <- function(texts) {
+  words <- unlist(strsplit(texts, "[ \t\r\n\f\v]+"))
+  words <- words[nzchar(words)]
+  .typst_content_array(if (length(words)) sprintf("*%s*", words) else character(0))
+}
+
+# The words of each column's header (its name, written strong), one Typst
+# array of content per column.
+#
+# @param names The column names.
+# @returns A character vector, one string of Typst source per name.
+# @keywords internal
+.typst_header_words <- function(names) {
+  vapply(escape_typst(names), .typst_strong_word_array, character(1), USE.NAMES = FALSE)
+}
+
 # Texts as a Typst array of content, each text once.
 #
 # @param texts Escaped texts.
@@ -1466,20 +1488,20 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
     vapply(data_cols, function(cn) .typst_cell(.typst_column_text(x[[cn]][i], cn %in% raw_cols)), character(1))
   })
 
-  # The words of each column that is not a topic column: what a page wrapper
-  # checks the column's width against (see `.typst_page_member()`). A raw
-  # column's cells are markup, which has no words to cut out of the text, so
-  # only its name's words are checked.
+  # The words of each column that is not a topic column, and of the header of
+  # every column: what a page wrapper checks a column's width against (see
+  # `.typst_page_member()`). A raw column's cells are markup, which has no
+  # words to cut out of the text, so only its header's words are checked.
   data_words <- vapply(
     data_cols,
-    function(cn) .typst_topic_words(c(escape_typst(cn), if (!(cn %in% raw_cols)) .typst_column_text(x[[cn]]))),
+    function(cn) .typst_topic_words(if (!(cn %in% raw_cols)) .typst_column_text(x[[cn]]) else character(0)),
     character(1),
     USE.NAMES = FALSE
   )
   member <- list(
     n_topic = n_topic, first = form, last = form, auto = auto, asked = topic_layout, rows = n_row,
     marked_lines = FALSE, asks = FALSE, caption = caption, topic_cols = topic_cols, data_cols = data_cols,
-    data_words = data_words
+    data_words = data_words, head_words = .typst_header_words(c(topic_cols, data_cols))
   )
   if (n_topic == 0 || n_row == 0) {
     # No group to show: a table as Typst has it, with the topic columns that
@@ -1500,14 +1522,10 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
     member$topic_cols <- character(0)
     member$data_cols <- c(topic_cols[lead], data_cols)
     member$data_words <- c(
-      vapply(
-        topic_cols[lead],
-        function(cn) .typst_topic_words(c(escape_typst(cn), .typst_column_text(x[[cn]]))),
-        character(1),
-        USE.NAMES = FALSE
-      ),
+      vapply(topic_cols[lead], function(cn) .typst_topic_words(.typst_column_text(x[[cn]])), character(1), USE.NAMES = FALSE),
       data_words
     )
+    member$head_words <- .typst_header_words(member$data_cols)
     member$n_topic <- 0L
     member$first <- 0L
     member$last <- 0L

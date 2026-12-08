@@ -18,9 +18,11 @@
 #   from all topic columns as columns for "auto");
 # * `topic-words`, `topic-values`: the words and the values of each topic
 #   column, as the table's own "auto" probe has them;
-# * `data-words`: the words of each other column, its name among them;
-# * `names`: the names of the columns, topic columns first, for the wrapper's
-#   record; `caption` and `label`;
+# * `data-words`: the words of each other column's values;
+# * `head-words`: the words of each column's header (topic columns first),
+#   measured in the header's row;
+# * `names`: the names of the columns, topic columns first;
+#   `caption` and `label`;
 # * `write(decision)`: the table, written in `decision.form`. With
 #   `decision.lenient` (the wrapper's last resort), a topic column that is
 #   still a column is written with plain cells, which nothing refuses.
@@ -35,6 +37,7 @@
   m <- parts$member
   facts <- c(
     sprintf("    data-words: %s,", .typst_array(m$data_words)),
+    sprintf("    head-words: %s,", .typst_array(m$head_words)),
     sprintf("    names: %s,", .typst_array(.typst_string(c(m$topic_cols, m$data_cols)))),
     sprintf("    caption: %s, label: %s,", .typst_string_or_none(m$caption), .typst_string_or_none(label))
   )
