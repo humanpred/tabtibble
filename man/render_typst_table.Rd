@@ -46,23 +46,15 @@ left of the table and left-aligned, as LaTeX's TopicLongTable does. A
 value is printed in the first row of its group, and in the first row of
 each page (or page column) the group continues onto, and nowhere else.
 The repeated value is followed by the continuation mark ("S001
-(continued)"). Every row that could show a repeat keeps the room its
-marked value takes, on every page, so the column is as wide as its
-marked values need and a page with a repeat is laid out like one
-without. That room is taken whether or not anything is repeated: a
-topic column with a group of more than one row is as wide as its
-marked values also in a table of one page. Where Typst has to narrow a
-topic column, its marked values wrap, between words (a topic value is
-not hyphenated), and each row of the table is as tall as its wrapped
-marked value. A topic value is kept in one piece on one page. The
+(continued)") where the mark has room; see below. Where Typst has to
+narrow a topic column, its values wrap, between words (a topic value
+is not hyphenated), and each row of a group is as tall as the group's
+wrapped value. A topic value is kept in one piece on one page. The
 table is refused, with a Typst compile error that names the table (by
 its caption) and the column, when a topic value is taller than a page
 has room for, or when a topic column is narrower than the longest word
-of its values or of the mark. The mark alone can therefore make rows
-taller or a table refused, on one page as on many: a shorter mark, or
-none (\code{"tabtibble_topic_continued"} of \code{""}), is the way out then, and
-the error says so. Otherwise give the table more width, shorten the
-values, or move topic columns to the heading line.
+of its values: give the table more width, shorten the values, or move
+topic columns to the heading line.
 \item \code{"header"} puts the topic column in the heading line: one line above
 the group's rows with the values of all the topic columns that are in
 it, outer to inner, separated by ", " and left-aligned, as a repeating
@@ -72,18 +64,37 @@ nothing to show is written "(missing)" when it is missing and "(blank)"
 when it is empty, as an empty place in a line says nothing (in a
 column, an empty cell does). Repeated at the top of a page the group
 continues onto, the line ends with the continuation mark, once ("Part:
-A, Subject: S001 (continued)"). A heading line is never left alone at
-the bottom of a page -- Typst keeps a \code{table.header} row with at least
-the row after it, verified against a render long enough to force the
-break. A heading line is never refused, and that is its limit: Typst
-lays it out like any header row, so a word in it wider than the table
-runs over the table's edge, and a line so tall that it leaves no room
-for a row under it on a page runs off the page.
+A, Subject: S001 (continued)"), where the mark has room; see below. A
+heading line is never left alone at the bottom of a page -- Typst keeps
+a \code{table.header} row with at least the row after it, verified against a
+render long enough to force the break. A heading line is never refused,
+and that is its limit: Typst lays it out like any header row, so a word
+in it wider than the table runs over the table's edge, and a line so
+tall that it leaves no room for a row under it on a page runs off the
+page.
 }
 
 The continuation mark is "(continued)". The \code{"tabtibble_topic_continued"}
 attribute of \code{x} gives another, as a single string, or \code{""} for no mark:
-a repeated value is then the value alone.
+a repeated value is then the value alone. The mark costs a table nothing:
+with the mark every row is as tall, and every page holds the same rows,
+as without it, and no table is refused because of it.
+\itemize{
+\item A repeat shows the mark only where that adds no line: where the text
+with the mark takes no more lines, in the width the text has, than the
+text alone. Elsewhere the repeat is the text alone. A topic value with
+nothing to show (missing or empty) has no line for a mark, and its
+repeat in a column is as empty as it is.
+\item A table with room for its marks gives it to them. Where the table is no
+wider than the place it is written in also when each topic column is as
+wide as its widest marked value, and each heading line has the width of
+its marked text, the columns get those widths, on every page, and every
+repeat has its mark. A table that would have to narrow a column for
+that is laid out as it is without a mark. So is a table that gives a
+column a share of its width (a \code{"tabtibble_widths"} value such as
+\code{"40\%"} or \code{"2fr"}), in which a mark is shown where it happens to fit.
+The room is given to all of a table's marks or to none.
+}
 
 The three forms this gives:
 \itemize{
@@ -98,7 +109,7 @@ Only the outermost topic columns can be in the heading line (the
 \code{"header"} values come first); anything else is an error. Under each
 new heading line the columns' groups start again, and on a page the
 table continues onto both the heading line and the columns' values are
-repeated, each with the mark.
+repeated, each with the mark where it has room.
 }
 
 Other attributes of \code{x} adjust the table. Those for columns are for the
@@ -122,7 +133,15 @@ markdown fallback outside Quarto) a raw column is escaped like any
 other and its markup shows literally.
 }
 
-Column names, in the column header and in the heading line, are escaped
-like cell text.
+Cell text is escaped (see \code{escape_typst()}), so a cell shows the
+characters of its text, and column names, in the column header and in
+the heading line, are escaped like cell text. A number is the exception:
+in a cell of a numeric column (\code{is.numeric()}, the columns that are
+right-aligned by default), the \code{-} of the number's sign and of its
+exponent is written as the minus sign, U+2212. That goes by the column's
+type, not by how a text reads: the \code{-} of a column of text, of a factor,
+of a date or a date-time, of a column name and of the continuation mark
+stays a hyphen-minus. A numeric topic column is a numeric column, and
+its values have the minus sign in their column and in the heading line.
 }
 \keyword{internal}
