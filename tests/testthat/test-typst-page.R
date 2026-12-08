@@ -418,6 +418,35 @@ test_that("a page of automatic size is never turned, and a table on it is never 
   }
 })
 
+test_that("a family takes one form, the first that every member fits", {
+  skip_typst_compile_tests()
+  # Two tables with the same columns: a long group name, a subject, and
+  # numbers. The first table's subjects are short and it would fit with
+  # only the group in the heading line; the second's subject is one long
+  # word, and it fits only with the subject in the line too.
+  member <- function(subject, k) {
+    d <- page_fixture(if (k == 10) "heading" else "heading_wide")$d
+    d$Subject <- rep(subject, length.out = nrow(d))
+    d <- d[c("Group", "Subject", setdiff(names(d), c("Group", "Subject")))]
+    d$id <- sprintf("%s%03d", substr(subject[[1]], 1, 2), seq_len(nrow(d)))
+    attr(d, "tabtibble_topic_layout") <- "auto"
+    d
+  }
+  for (k in c(10, 13)) {
+    short <- member(c("S1", "S2"), k)
+    long <- member(paste0("Sx", strrep("abcdefgh", 4)), k)
+    alone <- vapply(list(short, long), function(d) {
+      compile_typst_pages(typst_page_document(list(d), list(c("Group", "Subject")), page = page_letter))$decisions$form
+    }, integer(1))
+    expect_identical(alone, c(1L, 2L))
+    res <- compile_typst_pages(typst_page_document(list(short, long), list(c("Group", "Subject"), c("Group", "Subject")), page = page_letter))
+    # Ten numbers fit a portrait page (step 3), thirteen only a landscape
+    # one (step 4); either way both tables have the second table's form.
+    expect_identical(res$decisions$step, rep(if (k == 10) 3L else 4L, 2))
+    expect_identical(res$decisions$form, c(2L, 2L))
+  }
+})
+
 test_that("the wrap limit compares the table's height at the portrait and at the landscape width", {
   skip_typst_compile_tests()
   d <- notes_table(share = 3, words = 30)
