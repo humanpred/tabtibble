@@ -60,6 +60,7 @@ test_that("a plain table's member binds the table and writes it as it is", {
       "  )",
       "  (",
       "    whole: form => whole, topics: 0, first: 0, last: 0, topic-words: (), topic-values: (),",
+      "    word-width: tabtibble-page-word-width,",
       "    data-words: (([x], [y], [z],), ([1.5], [\\u{2212}2],),),",
       "    head-words: (([*a*],), ([*n*],),),",
       "    line-words: (),",
@@ -90,7 +91,7 @@ test_that("a topic table's member binds its own definitions and writes it in the
       "    whole: form => tabtibble-topic-table(",
       "      form, tabtibble-topic-plain, tabtibble-topic-plain, tabtibble-topic-plain, tabtibble-topic-plain,",
       "    ),",
-      "    topics: 1, first: 0, last: 1,",
+      "    topics: 1, first: 0, last: 1, word-width: tabtibble-topic-word-width,",
       "    topic-words: tabtibble-topic-words, topic-values: tabtibble-topic-values,",
       "    data-words: (([1], [2], [3], [4], [5], [6],),),",
       "    head-words: (([*Part*],), ([*x*],),),",
@@ -628,4 +629,41 @@ test_that("a heading line narrower than a word of it does not fit, and overruns 
   attr(d, "tabtibble_topic_layout") <- "auto"
   res <- compile_typst_pages(typst_page_document(list(d), list("Group"), page = page_letter))
   expect_identical(res$decisions[c("step", "form", "overruns")], data.frame(step = 5L, form = 1L, overruns = "true"), ignore_attr = TRUE)
+})
+
+test_that("a rule for the column header's row that widens its text changes no decision about a topic column's words", {
+  skip_typst_compile_tests()
+  # A topic column's values are checked as the body shows them, by the
+  # table's own check, its "auto" probe and the wrapper's decision alike; a
+  # rule for the header's row does not apply to them.
+  d <- data.frame(T1 = sprintf("L1%s%d", strrep("v", 6), (0:11) %/% 4))
+  for (j in 1:5) d[[sprintf("Concentration%d", j)]] <- (1:12) %% 7 + j
+  d$id <- sprintf("r%02d", 1:12)
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  rules <- c(
+    "#show table.cell.where(y: 0): strong",
+    "#show table.cell.where(y: 0): set text(weight: \"bold\")",
+    "#show table.cell.where(y: 0): set text(size: 14pt)",
+    "#show table.cell.where(y: 0): set text(weight: \"bold\", size: 16pt)"
+  )
+  for (rule in rules) {
+    for (width in c(6.5, 7.5, 8.5, 10)) {
+      page <- c(sprintf("#set page(width: %sin, height: 11in, margin: (x: 1.25in, y: 1.25in))", width), rule)
+      # The table alone, with its own "auto" layout: it is never refused.
+      expect_silent_typst_compile(compile_typst(c(page, "#set text(size: 11pt)", typst_table_source(d, "T1"))))
+      # In a wrapper: never refused, and the table is the one its decided
+      # form gives on a page of the decided orientation.
+      res <- compile_typst_pages(typst_page_document(list(d), list("T1"), page = page, size = "11pt"))
+      forced <- d
+      attr(forced, "tabtibble_topic_layout") <- form_layout(res$decisions$form, 1L)
+      landscape <- res$decisions$orientation == "landscape"
+      figure <- c("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [Table 1], [", typst_table_source(forced, "T1"), "])")
+      alone <- compile_typst(c(
+        page, "#set text(size: 11pt)", "#show figure: set block(breakable: true)", "Text before the tables.", "",
+        if (landscape) c("#page(flipped: true)[", figure, "]") else figure, "Text after the tables."
+      ))
+      expect_silent_typst_compile(alone)
+      expect_identical(word_places(res$pages), word_places(alone$pages))
+    }
+  }
 })

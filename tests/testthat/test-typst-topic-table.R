@@ -25,13 +25,18 @@ test_that("what every table with topic columns has is exactly this", {
       "  measure(width: width, body + mark).height <= measure(width: width, body).height + 0.01pt",
       ")",
       "#let tabtibble-topic-plain(..cell) = cell.pos().last()",
+      "#let tabtibble-topic-word-width(words, cell: false) = if cell { measure(stack(..words)).width } else {",
+      "  measure(table(",
+      "    columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),",
+      "  )).width",
+      "}",
       "#let tabtibble-topic-names = (\"Part\", \"Sub\\\"ject\\\\\",)"
     )
   )
   # No mark, and no other difference.
   expect_identical(.typst_topic_shared_defs("", "Part")[[1]], "#let tabtibble-topic-continued = []")
-  expect_identical(.typst_topic_shared_defs("", "Part")[2:5], .typst_topic_shared_defs("(continued)", "Part")[2:5])
-  expect_identical(.typst_topic_shared_defs("", "Part")[[6]], "#let tabtibble-topic-names = (\"Part\",)")
+  expect_identical(.typst_topic_shared_defs("", "Part")[2:10], .typst_topic_shared_defs("(continued)", "Part")[2:10])
+  expect_identical(.typst_topic_shared_defs("", "Part")[[11]], "#let tabtibble-topic-names = (\"Part\",)")
 })
 
 test_that("the Typst functions of a topic column shown as a column are exactly these", {
@@ -83,20 +88,19 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "  width: measure(stack(..tabtibble-topic-repeats.at(level - 1).map(value => value + tabtibble-topic-continued))).width,",
       "  height: 0pt,",
       "))",
-      "#let tabtibble-topic-head(level, body, claim: false) = {",
-      "  place(top + left, layout(size => {",
-      "    let needed = measure(stack(..tabtibble-topic-words.at(level - 1))).width",
-      "    assert(needed <= size.width + 0.01pt, message: \"tabtibble: \" + tabtibble-topic-where + \"the topic column \"",
-      "      + repr(tabtibble-topic-names.at(level - 1)) + \" is narrower than the longest word of its values, which needs \"",
-      "      + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
-      "        \"where the other columns already take the table's whole width\"",
-      "      } + \". Shorten it, give the table more width, or put topic columns in the heading line (the table's\"",
-      "      + \" tabtibble_topic_layout attribute).\")",
-      "  }))",
-      "  if claim { tabtibble-topic-claim(level, body) } else { body }",
-      "}",
+      "#let tabtibble-topic-narrow(level) = place(top + left, layout(size => {",
+      "  let needed = tabtibble-topic-word-width(tabtibble-topic-words.at(level - 1), cell: true)",
+      "  assert(needed <= size.width + 0.01pt, message: \"tabtibble: \" + tabtibble-topic-where + \"the topic column \"",
+      "    + repr(tabtibble-topic-names.at(level - 1)) + \" is narrower than the longest word of its values, which needs \"",
+      "    + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
+      "      \"where the other columns already take the table's whole width\"",
+      "    } + \". Shorten it, give the table more width, or put topic columns in the heading line (the table's\"",
+      "    + \" tabtibble_topic_layout attribute).\")",
+      "}))",
+      "#let tabtibble-topic-head(level, body, claim: false) = if claim { tabtibble-topic-claim(level, body) } else { body }",
       "#let tabtibble-topic-first(id, marked, row, level, body) = block(breakable: false, {",
       "  set text(hyphenate: false)",
+      "  if row == 1 { tabtibble-topic-narrow(level) }",
       "  tabtibble-topic-fits(level, body)",
       "  if level == marked { tabtibble-topic-row(id, row) }",
       "  body",
@@ -855,7 +859,7 @@ test_that("render_typst_table escapes Typst-significant characters in cell and t
   d_quote <- data.frame(`Sub"ject\\` = "S1", value = 1, check.names = FALSE)
   out <- capture.output(render_typst_table(d_quote, topic_cols = "Sub\"ject\\", caption = "A \"quoted\" \\ caption"))
   expect_identical(
-    out[7:8],
+    out[12:13],
     c(
       "#let tabtibble-topic-names = (\"Sub\\\"ject\\\\\",)",
       "#let tabtibble-topic-where = \"in the table \\\"A \\\"quoted\\\" \\\\ caption\\\", \""
@@ -896,13 +900,13 @@ test_that("the typst backend is given the table's caption, to name the table in 
   d <- data.frame(subject = c("S1", "S1"), value = 1:2)
   with_tabtibble_render_mode("quarto", with_tabtibble_backend("typst", {
     out <- capture.output(render_backend_table(d, topic_cols = "subject", caption = "Listing of things"))
-    expect_identical(out[8], "#let tabtibble-topic-where = \"in the table \\\"Listing of things\\\", \"")
+    expect_identical(out[13], "#let tabtibble-topic-where = \"in the table \\\"Listing of things\\\", \"")
     expect_identical(sum(typst_parts(out)$call == .typst_topic_record("0", "column", "Listing of things")), 1L)
     # The caption is not written with the table: Quarto's wrapper has it.
     expect_identical(sum(grepl("Listing of things", out, fixed = TRUE)), 2L)
     # Without a caption the messages name no table.
     plain <- capture.output(render_backend_table(d, topic_cols = "subject"))
-    expect_identical(plain[8], "#let tabtibble-topic-where = \"\"")
+    expect_identical(plain[13], "#let tabtibble-topic-where = \"\"")
     expect_identical(sum(typst_parts(plain)$call == .typst_topic_record("0", "column")), 1L)
   }))
 })
@@ -920,6 +924,7 @@ test_that("the Typst functions that find the form of an \"auto\" table are exact
       "  let cells = tabtibble-topic-cells(whole)",
       "  if cells == none { return false }",
       "  let count = cells.columns.len()",
+      "  let word-widths = tabtibble-topic-words.map(words => tabtibble-topic-word-width(words))",
       "  let probe = table(",
       "    columns: whole.columns,",
       "    ..cells.head,",
@@ -933,7 +938,7 @@ test_that("the Typst functions that find the form of an \"auto\" table are exact
       "      block(height: 0pt, stack(..cells.columns.at(column))),",
       "      ..if column < 3 - form {",
       "        (layout(size => {",
-      "          let needed = measure(stack(..tabtibble-topic-words.at(form + column))).width",
+      "          let needed = word-widths.at(form + column)",
       "          if needed > size.width + 0.01pt { block(height: 1000000000pt) } else {",
       "            block(height: tabtibble-topic-tallest(size.width, tabtibble-topic-values.at(form + column).map(value => {",
       "              set text(hyphenate: false)",

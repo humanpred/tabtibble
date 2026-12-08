@@ -1,5 +1,16 @@
 # tabtibble 0.0.2.9004
 
+* A topic column's words are checked as a cell of the body shows them, by
+  the check that refuses a column too narrow, by the `"auto"` topic
+  layout's probe and by the page wrapper alike: one definition of the
+  width of a topic column's longest word. Before, the check measured the
+  words in the column header's cell, where a rule of the document for the
+  header's row (`#show table.cell.where(y: 0): strong`, a larger size)
+  applies, while `"auto"` measured them as the body shows them, so an
+  `"auto"` table could take a form the check then refused, and the
+  document stopped. The check is now in the column's cell of the table's
+  first row.
+
 * A printed `tab_tibble` (through its `"tabtibble_page"` attribute) or
   `tab_list` (the `typst_page` argument of `knit_print()`) can choose the
   orientation of the pages its tables are on, under Quarto with the

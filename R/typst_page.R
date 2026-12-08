@@ -18,7 +18,10 @@
 #   from all topic columns as columns for "auto");
 # * `topic-words`, `topic-values`: the words and the values of each topic
 #   column, as the table's own "auto" probe has them;
-# * `data-words`: the words of each other column's values;
+# * `data-words`: the words of each other column's values; `word-width`, the
+#   width of the longest of some words as a body cell shows them (the
+#   table's own `tabtibble-topic-word-width` where it has topic columns, the
+#   one its check of them uses);
 # * `head-words`: the words of each column's header (topic columns first),
 #   measured in the header's row;
 # * `line-words`: the words of each topic column's values as a heading line
@@ -53,6 +56,7 @@
       paste0("  ", call[-1]),
       "  (",
       "    whole: form => whole, topics: 0, first: 0, last: 0, topic-words: (), topic-values: (),",
+      "    word-width: tabtibble-page-word-width,",
       facts,
       "    write: decision => whole,",
       "  )",
@@ -71,7 +75,7 @@
     "    whole: form => tabtibble-topic-table(",
     "      form, tabtibble-topic-plain, tabtibble-topic-plain, tabtibble-topic-plain, tabtibble-topic-plain,",
     "    ),",
-    sprintf("    topics: %d, first: %d, last: %d,", m$n_topic, m$first, m$last),
+    sprintf("    topics: %d, first: %d, last: %d, word-width: tabtibble-topic-word-width,", m$n_topic, m$first, m$last),
     sprintf(
       "    topic-words: %s, topic-values: tabtibble-topic-values,",
       if (columns) "tabtibble-topic-words" else "()"

@@ -75,6 +75,13 @@
   set text(hyphenate: false)
   value
 })
+// The width of the longest of some words as a cell of a table's body shows
+// them: the same definition as a table with topic columns has for its own
+// check (`tabtibble-topic-word-width`), which a member with topic columns
+// gives as its `word-width`; this one is a plain table's.
+#let tabtibble-page-word-width(words) = measure(table(
+  columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),
+)).width
 // The words of a form's columns, as a column's cells have them (topic values
 // and data values), and the words of its column header.
 #let tabtibble-page-words(m, form, column) = {
@@ -122,6 +129,7 @@
     let words = tabtibble-page-head-words(m, form, column)
     if insets == none { measure(stack(..words)).width } else { tabtibble-page-in-header(count, column, stack(..words), insets) }
   })
+  let word-widths = range(count).map(column => (m.word-width)(tabtibble-page-words(m, form, column)))
   let line-words = tabtibble-page-line-words(m, form)
   let probe = table(
     columns: whole.columns,
@@ -139,7 +147,7 @@
     ..range(count).map(column => stack(
       block(height: 0pt, stack(..cells.columns.at(column))),
       layout(size => {
-        let needed = calc.max(measure(stack(..tabtibble-page-words(m, form, column))).width, head-words.at(column))
+        let needed = calc.max(word-widths.at(column), head-words.at(column))
         if needed > size.width + 0.01pt {
           block(height: 1000000000pt)
         } else if column < topics {
@@ -199,7 +207,7 @@
     calc.max(body.at(j).width, tabtibble-page-in-header(count, j, stack(..cells.heads.at(j)), insets)) + insets.x
   })
   let words = range(count).map(j => calc.max(
-    measure(stack(..tabtibble-page-words(m, form, j))).width,
+    (m.word-width)(tabtibble-page-words(m, form, j)),
     tabtibble-page-in-header(count, j, stack(..tabtibble-page-head-words(m, form, j)), insets),
   ) + insets.x)
   // A column whose every filled cell is one line: its stack is as tall as

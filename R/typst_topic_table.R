@@ -40,8 +40,21 @@
 # the topic columns and of the heading line both use; the function that
 # stands in for one of those where the table has no use for it, or is only
 # measured (`tabtibble-topic-plain`: a cell, a header cell or a heading
-# line as its body alone); and the names of the topic columns, outer to
-# inner, for the error messages and for what the table says of its form.
+# line as its body alone); the names of the topic columns, outer to inner,
+# for the error messages and for what the table says of its form; and the
+# width of the longest of some words as a cell of the table's body shows
+# them (`tabtibble-topic-word-width`).
+#
+# That width is the one definition of "the longest word of a topic
+# column's values" for every check of it: the check that refuses a column
+# too narrow (`tabtibble-topic-narrow`), the probe of the "auto" layout and
+# the page wrapper's decision (see `.typst_page_member()`). Outside a table
+# the words are measured in the first row under the column header of a
+# table of one column (with an empty column header, and no inset), so that a
+# rule of the document for the cells of a table, or for that row, applies to
+# them as it applies to the values, and a rule for the column header's row
+# does not; inside a cell of the first row (`cell: true`), where those rules
+# already apply, as they stand there.
 #
 # @param continued The escaped continuation mark, or `""` for none. It
 #   follows a repeated value after a space.
@@ -55,6 +68,11 @@
     "  measure(width: width, body + mark).height <= measure(width: width, body).height + 0.01pt",
     ")",
     "#let tabtibble-topic-plain(..cell) = cell.pos().last()",
+    "#let tabtibble-topic-word-width(words, cell: false) = if cell { measure(stack(..words)).width } else {",
+    "  measure(table(",
+    "    columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),",
+    "  )).width",
+    "}",
     sprintf("#let tabtibble-topic-names = %s", .typst_array(.typst_string(topic_cols)))
   )
 }
@@ -256,8 +274,10 @@
 #   under the value; a page of automatic height has no bottom to run past);
 # * a topic column narrower than the longest word of its values, as Typst
 #   lets a word that does not fit its column run over the next one
-#   (`tabtibble-topic-head`, in the column's header cell, checks the words;
-#   a word is what stands between spaces, and a topic cell does not
+#   (`tabtibble-topic-narrow`, in the column's cell of the table's first
+#   row, checks the words as a cell of the body shows them, not as the
+#   column header would; a word is what stands between spaces, and a topic
+#   cell does not
 #   hyphenate, whatever the document does, so that a word is one piece in
 #   every document).
 #
@@ -328,20 +348,19 @@
     "  width: measure(stack(..tabtibble-topic-repeats.at(level - 1).map(value => value + tabtibble-topic-continued))).width,",
     "  height: 0pt,",
     "))",
-    "#let tabtibble-topic-head(level, body, claim: false) = {",
-    "  place(top + left, layout(size => {",
-    "    let needed = measure(stack(..tabtibble-topic-words.at(level - 1))).width",
-    "    assert(needed <= size.width + 0.01pt, message: \"tabtibble: \" + tabtibble-topic-where + \"the topic column \"",
-    "      + repr(tabtibble-topic-names.at(level - 1)) + \" is narrower than the longest word of its values, which needs \"",
-    "      + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
-    "        \"where the other columns already take the table's whole width\"",
-    "      } + \". Shorten it, give the table more width, or put topic columns in the heading line (the table's\"",
-    "      + \" tabtibble_topic_layout attribute).\")",
-    "  }))",
-    "  if claim { tabtibble-topic-claim(level, body) } else { body }",
-    "}",
+    "#let tabtibble-topic-narrow(level) = place(top + left, layout(size => {",
+    "  let needed = tabtibble-topic-word-width(tabtibble-topic-words.at(level - 1), cell: true)",
+    "  assert(needed <= size.width + 0.01pt, message: \"tabtibble: \" + tabtibble-topic-where + \"the topic column \"",
+    "    + repr(tabtibble-topic-names.at(level - 1)) + \" is narrower than the longest word of its values, which needs \"",
+    "    + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
+    "      \"where the other columns already take the table's whole width\"",
+    "    } + \". Shorten it, give the table more width, or put topic columns in the heading line (the table's\"",
+    "    + \" tabtibble_topic_layout attribute).\")",
+    "}))",
+    "#let tabtibble-topic-head(level, body, claim: false) = if claim { tabtibble-topic-claim(level, body) } else { body }",
     "#let tabtibble-topic-first(id, marked, row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
+    "  if row == 1 { tabtibble-topic-narrow(level) }",
     "  tabtibble-topic-fits(level, body)",
     "  if level == marked { tabtibble-topic-row(id, row) }",
     "  body",
@@ -643,6 +662,7 @@
     "  let cells = tabtibble-topic-cells(whole)",
     "  if cells == none { return false }",
     "  let count = cells.columns.len()",
+    "  let word-widths = tabtibble-topic-words.map(words => tabtibble-topic-word-width(words))",
     "  let probe = table(",
     "    columns: whole.columns,",
     "    ..cells.head,",
@@ -656,7 +676,7 @@
     "      block(height: 0pt, stack(..cells.columns.at(column))),",
     sprintf("      ..if column < %d - form {", n_topic),
     "        (layout(size => {",
-    "          let needed = measure(stack(..tabtibble-topic-words.at(form + column))).width",
+    "          let needed = word-widths.at(form + column)",
     "          if needed > size.width + 0.01pt { block(height: 1000000000pt) } else {",
     "            block(height: tabtibble-topic-tallest(size.width, tabtibble-topic-values.at(form + column).map(value => {",
     "              set text(hyphenate: false)",
@@ -745,7 +765,7 @@
 }
 
 # The words of texts, as a Typst array of content: what
-# `tabtibble-topic-head` measures to see that a topic column is wide enough
+# `tabtibble-topic-narrow` measures to see that a topic column is wide enough
 # for its values. A word is what stands between spaces, tabs and line ends,
 # where Typst can break a line; a no-break space keeps its words together
 # here as it does there.
