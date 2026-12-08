@@ -336,3 +336,59 @@ expect_table_width <- function(x, topic_cols, width, from) {
   # One line of three words, left to right.
   expect_identical(compiled$pages[[1]]$text[order(compiled$pages[[1]]$x)], c("width", width, from))
 }
+
+# Typst source that prints, on a page of its own after a document, what
+# each table with topic columns says of its form (the metadata labelled
+# `tabtibble-topic-form`): for the k-th table the words "Fk-asked=",
+# "Fk-heading=" and "Fk-columns=", each followed by the layout asked for or
+# by the names of the topic columns, joined by "+".
+typst_forms_page <- c(
+  "#set page(width: auto, height: auto, margin: 1cm, columns: 1)",
+  "#context for (index, record) in query(<tabtibble-topic-form>).enumerate(start: 1) {",
+  "  let joined(names) = if names.len() == 0 { \"\" } else { names.join(\"+\") }",
+  "  let key = \"F\" + str(index) + \"-\"",
+  "  [#(key + \"asked=\" + joined(record.value.asked)) #(key + \"heading=\" + joined(record.value.heading))",
+  "    #(key + \"columns=\" + joined(record.value.columns))]",
+  "  linebreak()",
+  "}"
+)
+
+# Compile a document, and read the form of each of its tables with topic
+# columns from what the tables say of themselves. A compiler warning or
+# error fails the test.
+#
+# @param lines Typst source lines; the topic columns of its tables must
+#   have names of one word.
+# @returns A list of `pages` (`pdftools::pdf_data()` of the document's own
+#   pages) and `forms`: a data.frame with a row for each table, in the
+#   document's order, of the layout `asked` for and the names of the topic
+#   columns in the `heading` line and of those shown as `columns`, each
+#   joined by "+".
+compile_typst_forms <- function(lines) {
+  compiled <- compile_typst(c(lines, typst_forms_page))
+  expect_silent_typst_compile(compiled)
+  n_pages <- length(compiled$pages)
+  said <- compiled$pages[[n_pages]]$text
+  pattern <- "^F([0-9]+)-(asked|heading|columns)=(.*)$"
+  expect_true(all(grepl(pattern, said)))
+  said <- data.frame(
+    table = as.integer(sub(pattern, "\\1", said)),
+    field = sub(pattern, "\\2", said),
+    value = sub(pattern, "\\3", said)
+  )
+  said <- said[order(said$table), ]
+  list(
+    pages = compiled$pages[-n_pages],
+    forms = data.frame(
+      asked = said$value[said$field == "asked"],
+      heading = said$value[said$field == "heading"],
+      columns = said$value[said$field == "columns"]
+    )
+  )
+}
+
+# The layout that has the `form` outermost of `n` topic columns in the
+# heading line and the others as columns.
+form_layout <- function(form, n) {
+  rep(c("header", "column"), times = c(form, n - form))
+}

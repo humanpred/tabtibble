@@ -878,6 +878,235 @@ test_that("the typst backend is given the table's caption, to name the table in 
   }))
 })
 
+test_that("the Typst functions that find the form of an \"auto\" table are exactly these", {
+  # Three topic columns, of which two can be in the heading line.
+  expect_identical(
+    .typst_topic_auto_defs(3L, 2L),
+    c(
+      "#let tabtibble-topic-tallest(width, bodies) = calc.max(0pt, ..bodies.map(body => measure(width: width, body).height))",
+      "#let tabtibble-topic-form-fits(form, avail) = {",
+      "  let whole = tabtibble-topic-table(",
+      "    form, tabtibble-topic-plain, tabtibble-topic-plain, tabtibble-topic-plain, tabtibble-topic-plain,",
+      "  )",
+      "  let cells = tabtibble-topic-cells(whole)",
+      "  if cells == none { return false }",
+      "  let count = cells.columns.len()",
+      "  let probe = table(",
+      "    columns: whole.columns,",
+      "    ..cells.columns.map(column => column.first()),",
+      "    ..range(count).map(column => stack(",
+      "      block(height: 0pt, stack(..cells.columns.at(column))),",
+      "      ..if column < 3 - form {",
+      "        (layout(size => {",
+      "          let needed = measure(stack(..tabtibble-topic-words.at(form + column))).width",
+      "          if needed > size.width + 0.01pt { block(height: 1000000000pt) } else {",
+      "            block(height: tabtibble-topic-tallest(size.width, tabtibble-topic-values.at(form + column).map(value => {",
+      "              set text(hyphenate: false)",
+      "              value",
+      "            })))",
+      "          }",
+      "        }),)",
+      "      },",
+      "    )),",
+      "    ..if cells.lines.len() > 0 {",
+      "      (table.cell(colspan: count, stack(",
+      "        block(height: 0pt, stack(..cells.lines)),",
+      "        layout(size => block(height: tabtibble-topic-tallest(size.width, cells.lines))),",
+      "      )),)",
+      "    },",
+      "  )",
+      "  let tall = measure(width: avail, probe).height",
+      "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
+      "  if height == auto { return tall < 100000000pt }",
+      "  let margins = 0pt",
+      "  for side in (\"top\", \"bottom\") {",
+      "    let margin = page.margin",
+      "    if type(margin) == dictionary { margin = margin.at(side, default: auto) }",
+      "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
+      "    let margin = 0% + margin",
+      "    margins += margin.ratio * height + margin.length.to-absolute()",
+      "  }",
+      "  tall <= height - margins + 0.01pt",
+      "}",
+      "#let tabtibble-topic-fitting(avail) = {",
+      "  let form = 0",
+      "  while form < 2 and not tabtibble-topic-form-fits(form, avail) { form += 1 }",
+      "  form",
+      "}"
+    )
+  )
+})
+
+test_that("the call of an \"auto\" table finds its form first, and then tells, measures and writes it in that form", {
+  expect_identical(
+    .typst_topic_auto_call(marked_lines = TRUE, asks = TRUE, rows = 12L, caption = "Listing 1"),
+    c(
+      "#layout(size => context {",
+      "  let form = tabtibble-topic-fitting(size.width)",
+      "  let claim = tabtibble-topic-width(tabtibble-topic-table(",
+      "    form,",
+      "    tabtibble-topic-plain,",
+      "    tabtibble-topic-plain,",
+      "    tabtibble-topic-claim,",
+      "    tabtibble-topic-line-claim,",
+      "  )) + 0.01pt <= size.width",
+      "  let starts = tabtibble-topic-starts(12)",
+      "  [#metadata((caption: \"Listing 1\", asked: (\"auto\",), heading: tabtibble-topic-names.slice(0, form), columns: tabtibble-topic-names.slice(form)))<tabtibble-topic-form>]",
+      "  tabtibble-topic-table(",
+      "    form,",
+      "    tabtibble-topic-first.with(form + 1),",
+      "    tabtibble-topic-more.with(starts, form + 1),",
+      "    tabtibble-topic-head.with(claim: claim),",
+      "    tabtibble-topic-line.with(claim: claim),",
+      "  )",
+      "})"
+    )
+  )
+  # No mark, and so no room to ask for and no function for the heading
+  # line's mark.
+  expect_identical(
+    .typst_topic_auto_call(marked_lines = FALSE, asks = FALSE, rows = 7L),
+    c(
+      "#layout(size => context {",
+      "  let form = tabtibble-topic-fitting(size.width)",
+      "  let starts = tabtibble-topic-starts(7)",
+      "  [#metadata((caption: none, asked: (\"auto\",), heading: tabtibble-topic-names.slice(0, form), columns: tabtibble-topic-names.slice(form)))<tabtibble-topic-form>]",
+      "  tabtibble-topic-table(",
+      "    form,",
+      "    tabtibble-topic-first.with(form + 1),",
+      "    tabtibble-topic-more.with(starts, form + 1),",
+      "    tabtibble-topic-head,",
+      "    tabtibble-topic-plain,",
+      "  )",
+      "})"
+    )
+  )
+})
+
+test_that("\"auto\" is a layout for all the topic columns of a table", {
+  topics <- c("Part", "Treatment", "Subject")
+  expect_identical(resolve_typst_topic_layout("auto", topics), c("auto", "auto", "auto"))
+  expect_identical(resolve_typst_topic_layout("auto", "Subject"), "auto")
+  # Said for each of them, it is the same.
+  expect_identical(resolve_typst_topic_layout(c("auto", "auto", "auto"), topics), c("auto", "auto", "auto"))
+  expect_identical(
+    resolve_typst_topic_layout(c(Subject = "auto", Part = "auto", Treatment = "auto"), topics),
+    c("auto", "auto", "auto")
+  )
+  # With another layout for some of the topic columns it is refused.
+  for (mixed in list(c("auto", "column", "column"), c("header", "auto", "auto"), c(Part = "header", Treatment = "column", Subject = "auto"))) {
+    expect_error(
+      resolve_typst_topic_layout(mixed, topics),
+      regexp = "has \"auto\" for some topic columns and \"column\" or \"header\" for others: \"auto\" is for all the topic columns"
+    )
+  }
+  d <- data.frame(Part = "A", Subject = "S1", value = 1)
+  attr(d, "tabtibble_topic_layout") <- c("auto", "header")
+  expect_error(render_typst_table(d, topic_cols = c("Part", "Subject")), regexp = "Give it alone")
+})
+
+test_that("render_typst_table writes an \"auto\" table with what every form of it needs", {
+  d <- data.frame(
+    Part = c("P1", "P1", "P1", "P2"),
+    Subject = c("S1", "S1", NA, "S1"),
+    Parameter = c("cmax", "tmax", "cmax", "cmax"),
+    value = 1:4
+  )
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  topics <- c("Part", "Subject")
+  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = topics, caption = "Listing 1")))
+  # Either topic column can be a column or in the heading line: the words
+  # and the repeatable values of both, the functions of the columns, of the
+  # heading line's mark and of the width, which finding the form reads the
+  # table's cells with.
+  expect_identical(
+    parts$defs,
+    c(
+      .typst_topic_shared_defs("(continued)", topics),
+      .typst_topic_column_defs(c("([P1], [P2],)", "([S1],)"), c("([P1],)", "([S1],)"), caption = "Listing 1"),
+      .typst_topic_line_defs(),
+      .typst_topic_width_defs()
+    )
+  )
+  # The values as a cell shows them and as a heading line does, for both.
+  expect_identical(
+    parts$data,
+    c(
+      "#let tabtibble-topic-heads = ([*Part*], [*Subject*],)",
+      "#let tabtibble-topic-values = (",
+      "  ([P1], [P2],),",
+      "  ([S1], [],),",
+      ")",
+      "#let tabtibble-topic-pieces = (",
+      "  ([Part: P1], [Part: P2],),",
+      "  ([Subject: S1], [Subject: (missing)],),",
+      ")",
+      "#let tabtibble-topic-rows = (",
+      "  (1, (0, 0,), ([cmax], [1],)),",
+      "  (3, (0, 0,), ([tmax], [2],)),",
+      "  (2, (0, 1,), ([cmax], [3],)),",
+      "  (1, (1, 0,), ([cmax], [4],)),",
+      ")"
+    )
+  )
+  expect_identical(parts$builder, .typst_topic_builder(2L, "(auto,) * 2", c("left", "right"), 0L, c("[*Parameter*]", "[*value*]")))
+  # The functions that find the form come after the function they build the
+  # table with, and then the call.
+  expect_identical(
+    parts$call,
+    c(
+      .typst_topic_auto_defs(2L, 2L),
+      .typst_topic_auto_call(marked_lines = TRUE, asks = TRUE, rows = 4L, caption = "Listing 1")
+    )
+  )
+  # Without a mark, and with a width that is a share of the table's: no
+  # function of the mark's, no room to ask for; the width functions stay,
+  # for the cells.
+  attr(d, "tabtibble_topic_continued") <- ""
+  attr(d, "tabtibble_widths") <- c("1fr", "auto")
+  plain <- typst_parts(capture.output(render_typst_table(d, topic_cols = topics)))
+  expect_identical(
+    plain$defs,
+    c(
+      .typst_topic_shared_defs("", topics),
+      .typst_topic_column_defs(c("([P1], [P2],)", "([S1],)"), c("()", "()")),
+      .typst_topic_width_defs()
+    )
+  )
+  expect_identical(
+    plain$call,
+    c(.typst_topic_auto_defs(2L, 2L), .typst_topic_auto_call(marked_lines = FALSE, asks = FALSE, rows = 4L))
+  )
+  attr(d, "tabtibble_topic_continued") <- NULL
+  shared <- typst_parts(capture.output(render_typst_table(d, topic_cols = topics)))
+  expect_identical(
+    shared$call,
+    c(.typst_topic_auto_defs(2L, 2L), .typst_topic_auto_call(marked_lines = TRUE, asks = FALSE, rows = 4L))
+  )
+})
+
+test_that("an \"auto\" table keeps a column: with only topic columns the innermost one is never in the heading line", {
+  d <- data.frame(Part = c("A", "A"), Subject = c("S1", "S2"))
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = c("Part", "Subject"))))
+  # The last form has one topic column in the heading line, of two.
+  expect_identical(parts$call[seq_along(.typst_topic_auto_defs(2L, 1L))], .typst_topic_auto_defs(2L, 1L))
+  expect_identical(parts$data[6:9], c("#let tabtibble-topic-pieces = (", "  ([A],),", "  (),", ")"))
+  # One topic column and nothing else: it stays a column, and the table is
+  # written as one that finds its form among the one it has.
+  one <- data.frame(Subject = c("S1", "S1"))
+  attr(one, "tabtibble_topic_layout") <- "auto"
+  parts_one <- typst_parts(capture.output(render_typst_table(one, topic_cols = "Subject")))
+  expect_identical(parts_one$call[seq_along(.typst_topic_auto_defs(1L, 0L))], .typst_topic_auto_defs(1L, 0L))
+  # Without rows the table is a plain one, with its topic columns as
+  # columns.
+  expect_identical(
+    capture.output(render_typst_table(d[0, ], topic_cols = c("Part", "Subject")))[5],
+    "  table.header(repeat: true, [*Part*], [*Subject*], table.hline(),),"
+  )
+})
+
 test_that(".typst_column_text writes a number's minus as U+2212 and leaves every other hyphen-minus escaped", {
   # The sign of a number and of its exponent, in an integer and in a double
   # column; a missing value is an empty cell.
