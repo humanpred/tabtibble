@@ -63,6 +63,7 @@ all of them, can instead be a heading line above each group, when a table
 is too wide for them all, and a table can be left to find that out for
 itself) via the
 `tabtibble.backend` option. The "(continued)" mark is on by default and
-makes a long listing compile about half again as long; the table's
+makes a long listing compile a tenth to a half again as long, depending on
+the Typst version; the table's
 `tabtibble_topic_continued` attribute set to `""` turns it off. See
 `vignette("example-usage", package = "tabtibble")` for details.

@@ -64,22 +64,31 @@
 # `.typst_topic_call()`).
 #
 # That width is the widest cell of each column, with the heading lines
-# across all of them, so it is measured on a table of one row whose cell in
-# each column is a stack of the column's cells, and whose one spanning cell
-# is a stack of the heading lines (`tabtibble-topic-width`). Typst sizes
-# that table's columns as it sizes the whole table's (the same insets, fixed
-# widths and spanning cells), and lays each cell out once, not once to size
-# its column and once more for its row, with no row to build for each of
-# them.
+# across all of them, so it is measured on a table of the column header and
+# of one row for all the others: under the column header as the table has
+# it, one spanning cell that is a stack of the heading lines (in a table
+# that has any), and one row whose cell in each column is a stack of the
+# column's cells (`tabtibble-topic-width`). Typst sizes that table's columns
+# as it sizes the whole table's (the same insets, fixed widths and spanning
+# cells), and lays each cell out once, not once to size its column and once
+# more for its row, with no row to build for each of them.
+#
+# A document can give the cells of a row a text of their own (`#show
+# table.cell.where(y: 0): strong` for the column header), and a cell is as
+# wide as its text in its row. The column header is in the row it has in
+# the table, so a rule for it is a rule for it here, and for nothing else.
+# The heading lines are all in the row of the first one, and the cells of
+# the other rows all in the first of those rows: what a document sets for a
+# row further down by the row's number is not what they are measured with.
 #
 # The cells are read from the table itself (`tabtibble-topic-cells`, from
-# `whole.children`): the column header's and the heading lines' from their
-# `table.header`, a rule skipped, a cell in the column it is in by its place
-# in the row. Typst holds a plain cell as a `table.cell` with nothing but
-# its body. A cell with anything else set that is not a heading line as this
-# package writes one (across all the columns, with its alignment) can only
-# come from a raw column and can be anything: a table with one has no cells
-# to give (`none`), and is measured whole.
+# `whole.children`): the column header as it is (the `table.header` of the
+# first level), the heading lines from theirs, a rule skipped, a cell in the
+# column it is in by its place in the row. Typst holds a plain cell as a
+# `table.cell` with nothing but its body. A cell with anything else set that
+# is not a heading line as this package writes one (across all the columns,
+# with its alignment) can only come from a raw column and can be anything: a
+# table with one has no cells to give (`none`), and is measured whole.
 #
 # @returns A character vector of Typst source lines.
 # @keywords internal
@@ -87,32 +96,40 @@
   c(
     "#let tabtibble-topic-cells(whole) = {",
     "  let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }",
+    "  let head = ()",
     "  let columns = range(count).map(column => ())",
     "  let lines = ()",
     "  let column = 0",
-    "  let cells = whole.children.map(child => if child.func() == table.header { child.children } else { (child,) })",
-    "  for cell in cells.flatten() {",
-    "    if cell.func() in (table.hline, table.vline) { continue }",
-    "    let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
-    "    if fields == (\"body\",) {",
-    "      columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
-    "      column = calc.rem(column + 1, count)",
-    "    } else if (cell.at(\"colspan\", default: 1) == count",
-    "      and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
-    "      lines.push(cell.body)",
-    "    } else {",
-    "      return none",
+    "  for child in whole.children {",
+    "    let header = child.func() == table.header",
+    "    if header and child.at(\"level\", default: 1) == 1 {",
+    "      head.push(child)",
+    "      continue",
+    "    }",
+    "    for cell in if header { child.children } else { (child,) } {",
+    "      if cell.func() in (table.hline, table.vline) { continue }",
+    "      let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
+    "      if fields == (\"body\",) {",
+    "        columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
+    "        column = calc.rem(column + 1, count)",
+    "      } else if (cell.at(\"colspan\", default: 1) == count",
+    "        and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
+    "        lines.push(cell.body)",
+    "      } else {",
+    "        return none",
+    "      }",
     "    }",
     "  }",
-    "  (columns: columns, lines: lines)",
+    "  (head: head, columns: columns, lines: lines)",
     "}",
     "#let tabtibble-topic-width(whole) = {",
     "  let cells = tabtibble-topic-cells(whole)",
     "  if cells == none { return measure(whole).width }",
     "  measure(table(",
     "    columns: whole.columns,",
+    "    ..cells.head,",
+    "    ..if cells.lines.len() > 0 { (table.cell(colspan: cells.columns.len(), stack(..cells.lines)),) },",
     "    ..cells.columns.map(column => stack(..column)),",
-    "    table.cell(colspan: cells.columns.len(), stack(..cells.lines)),",
     "  )).width",
     "}"
   )
@@ -167,9 +184,17 @@
 # `context` the table is written in (see `.typst_topic_call()`) asks where
 # the table's markers were laid out. A row starts a page when its marker is
 # on another page than the marker of the row above, or higher up the same
-# page (`tabtibble-topic-starts`). The markers are the first of that label
-# after the table's own start, as many as the table has rows, so the tables
-# of a document do not read each other's. The two kinds of cell:
+# page (`tabtibble-topic-starts`).
+#
+# A marker says which table it is of and which of the table's rows. The
+# table is named by where it is written: the location of the `context` it
+# is called in, which the cells are given and which every printed copy of a
+# table has for itself. In the order of a document the markers of two
+# tables can lie among each other (a table in the page header is written
+# again between the rows of a table that runs over pages, and a cell can
+# hold a table), and anything can carry the label, so a table takes a
+# marker for its own by that name alone, and a row's marker by the row's
+# number. The two kinds of cell:
 #
 # * `tabtibble-topic-first`, a group's first row: the value.
 # * `tabtibble-topic-more`, every other row: the value hidden, and over it
@@ -251,12 +276,18 @@
     "#let tabtibble-topic-repeats = (",
     paste0("  ", repeats, ","),
     ")",
-    "#let tabtibble-topic-row = [#metadata(none)<tabtibble-topic-row>]",
-    "#let tabtibble-topic-starts(rows) = {",
-    "  let markers = query(selector(<tabtibble-topic-row>).after(here()))",
-    "  let places = markers.slice(0, calc.min(rows, markers.len())).map(marker => marker.location().position())",
-    "  range(places.len()).map(row => {",
-    "    row == 0 or places.at(row).page != places.at(row - 1).page or places.at(row).y < places.at(row - 1).y",
+    "#let tabtibble-topic-row(id, row) = [#metadata((table: id, row: row))<tabtibble-topic-row>]",
+    "#let tabtibble-topic-starts(id, rows) = {",
+    "  let places = (none,) * rows",
+    "  for marker in query(selector(<tabtibble-topic-row>).after(here())) {",
+    "    let value = marker.value",
+    "    if type(value) != dictionary or value.at(\"table\", default: none) != id { continue }",
+    "    if places.at(value.row - 1) == none { places.at(value.row - 1) = marker.location().position() }",
+    "  }",
+    "  range(rows).map(row => {",
+    "    let place = places.at(row)",
+    "    let above = if row > 0 { places.at(row - 1) }",
+    "    place != none and (above == none or place.page != above.page or place.y < above.y)",
     "  })",
     "}",
     "#let tabtibble-topic-fits(level, body) = place(top + left, layout(size => context {",
@@ -293,13 +324,13 @@
     "  }))",
     "  if claim { tabtibble-topic-claim(level, body) } else { body }",
     "}",
-    "#let tabtibble-topic-first(marked, level, body) = block(breakable: false, {",
+    "#let tabtibble-topic-first(id, marked, row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
     "  tabtibble-topic-fits(level, body)",
-    "  if level == marked { tabtibble-topic-row }",
+    "  if level == marked { tabtibble-topic-row(id, row) }",
     "  body",
     "})",
-    "#let tabtibble-topic-more(starts, marked, row, level, body) = block(breakable: false, {",
+    "#let tabtibble-topic-more(id, starts, marked, row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
     "  if starts.at(row - 1, default: false) {",
     "    place(top + left, pdf.artifact(layout(size => {",
@@ -308,7 +339,7 @@
     "    })))",
     "    tabtibble-topic-fits(level, body)",
     "  }",
-    "  if level == marked { tabtibble-topic-row }",
+    "  if level == marked { tabtibble-topic-row(id, row) }",
     "  hide(body)",
     "})"
   )
@@ -411,7 +442,7 @@
     "    }",
     sprintf("    for level in range(form, %d) {", n_topic),
     "      let value = tabtibble-topic-values.at(level).at(topics.at(level))",
-    "      cells.push(if start <= level + 1 { first(level + 1, value) } else { more(number, level + 1, value) })",
+    "      cells.push(if start <= level + 1 { first(number, level + 1, value) } else { more(number, level + 1, value) })",
     "    }",
     "    for cell in data { cells.push(cell) }",
     "  }",
@@ -436,10 +467,11 @@
 # call of the table's function (see `.typst_topic_builder()`) with what it
 # has to be told first.
 #
-# * A table with a topic column shown as a column is called in a `context`,
-#   which is where the rows that start a page are found
-#   (`tabtibble-topic-starts`, for as many rows as the table has) and given
-#   to the cells that can show a repeat.
+# * A table with a topic column shown as a column is called in a `context`.
+#   Its location is the table's name (`id`), which every topic cell is
+#   given for its row's marker, and it is where the rows that start a page
+#   are found (`tabtibble-topic-starts`, for as many rows as the table has)
+#   and given to the cells that can show a repeat.
 # * A table that asks for room for its marks is called twice. The first call
 #   is only measured for the width it has when nothing narrows it
 #   (`tabtibble-topic-width`, see `.typst_topic_width_defs()`), with
@@ -478,8 +510,8 @@
     if (marked_lines) "tabtibble-topic-line-claim" else "tabtibble-topic-plain"
   )
   written <- c(
-    if (columns) sprintf("tabtibble-topic-first.with(%d)", form + 1L) else "tabtibble-topic-plain",
-    if (columns) sprintf("tabtibble-topic-more.with(starts, %d)", form + 1L) else "tabtibble-topic-plain",
+    if (columns) sprintf("tabtibble-topic-first.with(id, %d)", form + 1L) else "tabtibble-topic-plain",
+    if (columns) sprintf("tabtibble-topic-more.with(id, starts, %d)", form + 1L) else "tabtibble-topic-plain",
     if (!columns) "tabtibble-topic-plain" else if (asks) "tabtibble-topic-head.with(claim: claim)" else "tabtibble-topic-head",
     if (!marked_lines) {
       "tabtibble-topic-plain"
@@ -508,7 +540,7 @@
         "  )) + 0.01pt <= size.width"
       )
     },
-    if (columns) sprintf("  let starts = tabtibble-topic-starts(%d)", rows),
+    if (columns) c("  let id = here()", sprintf("  let starts = tabtibble-topic-starts(id, %d)", rows)),
     .typst_topic_record(as.character(form), asked, caption),
     "  tabtibble-topic-table(",
     sprintf("    %d,", form),
@@ -548,14 +580,16 @@
 # Both depend on the width Typst gives the column, so Typst is asked
 # (`tabtibble-topic-form-fits`): a probe table with the columns of the form
 # is measured in the width the table has. Its first row is the form's column
-# header. In its second, each cell holds, in a block of no height, a stack
-# of the cells of its column, which gives the column the width it has in
-# the table itself (see `.typst_topic_width_defs()`), and each topic column
-# has under it a block that sees the width the column got: a block taller
-# than any page when the column is narrower than its longest word, and
-# otherwise one as tall as the column's tallest value at that width. A third
-# row has the form's heading lines, likewise, with a block as tall as the
-# tallest of them. So the probe is as tall as the column header, the tallest
+# header, as the table has it. A second row has the form's heading lines:
+# in a block of no height a stack of them, and a block as tall as the
+# tallest of them at the width they got. In the last row, each cell holds,
+# in a block of no height, a stack of the cells of its column, which gives
+# the column the width it has in the table itself (see
+# `.typst_topic_width_defs()`), and each topic column has under it a block
+# that sees the width the column got: a block taller than any page when the
+# column is narrower than its longest word, and otherwise one as tall as the
+# column's tallest value at that width. So the probe is as tall as the
+# column header, the tallest
 # heading line and the tallest row a page of the table can start with, and
 # the form fits when that is no more than the page has between its margins;
 # on a page of automatic height, when no column is too narrow.
@@ -587,7 +621,13 @@
     "  let count = cells.columns.len()",
     "  let probe = table(",
     "    columns: whole.columns,",
-    "    ..cells.columns.map(column => column.first()),",
+    "    ..cells.head,",
+    "    ..if cells.lines.len() > 0 {",
+    "      (table.cell(colspan: count, stack(",
+    "        block(height: 0pt, stack(..cells.lines)),",
+    "        layout(size => block(height: tabtibble-topic-tallest(size.width, cells.lines))),",
+    "      )),)",
+    "    },",
     "    ..range(count).map(column => stack(",
     "      block(height: 0pt, stack(..cells.columns.at(column))),",
     sprintf("      ..if column < %d - form {", n_topic),
@@ -602,12 +642,6 @@
     "        }),)",
     "      },",
     "    )),",
-    "    ..if cells.lines.len() > 0 {",
-    "      (table.cell(colspan: count, stack(",
-    "        block(height: 0pt, stack(..cells.lines)),",
-    "        layout(size => block(height: tabtibble-topic-tallest(size.width, cells.lines))),",
-    "      )),)",
-    "    },",
     "  )",
     "  let tall = measure(width: avail, probe).height",
     "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
@@ -655,12 +689,13 @@
         "  )) + 0.01pt <= size.width"
       )
     },
-    sprintf("  let starts = tabtibble-topic-starts(%d)", rows),
+    "  let id = here()",
+    sprintf("  let starts = tabtibble-topic-starts(id, %d)", rows),
     .typst_topic_record("form", "auto", caption),
     "  tabtibble-topic-table(",
     "    form,",
-    "    tabtibble-topic-first.with(form + 1),",
-    "    tabtibble-topic-more.with(starts, form + 1),",
+    "    tabtibble-topic-first.with(id, form + 1),",
+    "    tabtibble-topic-more.with(id, starts, form + 1),",
     sprintf("    tabtibble-topic-head%s,", if (asks) ".with(claim: claim)" else ""),
     sprintf(
       "    %s,",
@@ -1169,7 +1204,9 @@ resolve_typst_caption <- function(caption = NULL) {
 #' attribute of `x` gives another, as a single string, or `""` for no mark:
 #' a repeated value is then the value alone. The mark costs a table nothing:
 #' with the mark every row is as tall, and every page holds the same rows,
-#' as without it, and no table is refused because of it.
+#' as without it, and no table is refused because of it. (The last point
+#' below has the one exception to the rows, in a document with rules for
+#' rows by their number.)
 #'
 #' * A repeat shows the mark only where that adds no line: where the text
 #'   with the mark takes no more lines, in the width the text has, than the
@@ -1185,15 +1222,34 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   column a share of its width (a `"tabtibble_widths"` value such as
 #'   `"40%"` or `"2fr"`), in which a mark is shown where it happens to fit.
 #'   The room is given to all of a table's marks or to none.
+#' * Whether a table has that room is judged with the column header in its
+#'   row, with every heading line in the row of the first one, and with
+#'   every other cell in the first row under the column header. So a rule of
+#'   the document for the column header's row (`#show
+#'   table.cell.where(y: 0): strong`) is taken as it applies, and a rule for
+#'   a row further down by the row's number (every other row, or the last
+#'   one) is not. That is the limit of the judgement, and what it costs
+#'   depends on what such a rule does to the width of a cell. Where the
+#'   cells are narrower in their rows than they would be in the first one,
+#'   a table with room can go without asking for it, and repeats are shown
+#'   without their mark. Where they are wider, a table can ask for room it
+#'   has not: Typst then narrows its columns as it does those of any table
+#'   wider than its place, and a cell can wrap that does not without the
+#'   mark. Nothing is refused or runs out of the table in either case;
+#'   `"tabtibble_topic_continued"` of `""` keeps the layout from depending
+#'   on it.
 #'
-#' Topic columns and the mark cost compile time. Of a long listing, a table
-#' with its topic columns as columns takes about one and a half times as
-#' long to compile as the same cells in a plain table, and with the default
-#' mark a little over twice as long: the mark adds about half
-#' again, because a table that asks for room is measured once more in each
-#' of the passes in which Typst lays a document out. With every topic column
-#' in the heading line the table takes as long as a plain table, and nearly
-#' twice as long with the mark. A short table differs less.
+#' Topic columns and the mark cost compile time, and how much depends on
+#' the Typst version, the machine and the table. Of a long listing, a table
+#' with its topic columns as columns has been measured at one and a half to
+#' three times the compile time of the same cells in a plain table, and
+#' with the default mark at two to three times: about 1.6 and 2.2 times
+#' under Typst 0.15.1, and from 1.7 and 2.1 to 2.8 and 3.1 times under
+#' Typst 0.14.2. The mark's part is that a table that asks for room is
+#' measured once more in each of the passes in which Typst lays a document
+#' out. With every topic column in the heading line the table takes about
+#' as long as a plain table, and with the mark one and a half to two times
+#' as long, under either version. A short table differs less.
 #' `"tabtibble_topic_continued"` of `""` avoids the mark's part.
 #'
 #' The three forms this gives:
@@ -1210,6 +1266,17 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   new heading line the columns' groups start again, and on a page the
 #'   table continues onto both the heading line and the columns' values are
 #'   repeated, each with the mark where it has room.
+#'
+#' A table with topic columns shown as columns finds the rows that start a
+#' page from where its rows were laid out. For that it writes one element of
+#' metadata for each of its rows, which shows nothing: it has the label
+#' `<tabtibble-topic-row>`, and as its value a dictionary of the `table` it
+#' is of (the location the table is written at) and the number of its
+#' `row`. So a document's own `query(metadata)` finds one such element for
+#' each row of each of these tables among its own metadata. A table reads
+#' only the elements of its own rows: a table in a page header, a table in
+#' a cell of another, the same table printed twice, and other metadata with
+#' that label do not change what it repeats.
 #'
 #' `"auto"`, for all the topic columns of a table at once, leaves the choice
 #' among those forms to the table, when it is compiled. Every topic column
@@ -1236,14 +1303,19 @@ resolve_typst_caption <- function(caption = NULL) {
 #' * `"auto"` for some topic columns with another layout for others is an
 #'   error.
 #' * Finding the form costs compile time: a long listing takes about a
-#'   fifth longer with `"auto"` than with the layout it ends in, and nearer
-#'   a third where two forms had to be tried first.
+#'   fifth longer with `"auto"` than with the layout it ends in, and about
+#'   a third longer where two forms had to be tried first (measured under
+#'   Typst 0.14.2 and 0.15.1).
 #'
 #' Every table with topic columns says which form it has in one element of
 #' metadata, which shows nothing and which a program can ask for
 #' (`query(<tabtibble-topic-form>)` in Typst): a dictionary of the table's
 #' `caption` (`none` without one), the layout `asked` for, and the names of
 #' the topic columns in the `heading` line and of those shown as `columns`.
+#' The table's label is not in it: the table is not given its label (Quarto
+#' writes the label, with the figure around the table), so two tables with
+#' the same caption, or without one, are told apart by their order in the
+#' document.
 #'
 #' Other attributes of `x` adjust the table. Those for columns are for the
 #' data columns (the columns not in `topic_cols`):

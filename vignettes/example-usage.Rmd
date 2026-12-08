@@ -160,13 +160,16 @@ column a share of its width, with a `tabtibble_widths` value such as
 `"2fr"`, is laid out that way too.) A shorter mark, such as "(cont.)",
 fits more often.
 
-What topic columns and the mark do cost is compile time. Of a long listing,
-a table with its topic columns as columns takes about one and a half times
-as long to compile as the same cells in a plain table, and with the default
-mark a little over twice as long; with every topic column in the
-heading line (see below) it takes as long as a plain table, and nearly
-twice as long with the mark. In a report whose long listings make that
-matter, `tabtibble_topic_continued = ""` avoids the mark's part.
+What topic columns and the mark do cost is compile time, and how much
+depends on the Typst version, the machine and the table. Of a long
+listing, a table with its topic columns as columns has been measured at
+one and a half to three times the compile time of the same cells in a
+plain table, and with the default mark at two to three times (the lower
+figures under Typst 0.15.1, the higher under 0.14.2); with every topic
+column in the heading line (see below) it takes about as long as a plain
+table, and with the mark one and a half to two times as long. In a report
+whose long listings make that matter, `tabtibble_topic_continued = ""`
+avoids the mark's part.
 
 A topic value is kept in one piece. If a table is so wide that Typst has to
 narrow a topic column, its values wrap and every row of a group is as tall
