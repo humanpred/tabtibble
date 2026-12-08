@@ -1406,6 +1406,26 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   rendered table with `cat()`.
 #' @keywords internal
 render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...) {
+  parts <- .typst_table_parts(x, topic_cols, caption)
+  cat("```{=typst}\n")
+  cat(c(parts$defs, parts$call, "```"), sep = "\n")
+  invisible(NULL)
+}
+
+# The Typst source of a table, in two parts, and what a page wrapper needs to
+# know of it (see `.typst_page_member()`).
+#
+# @inheritParams render_typst_table
+# @returns A list of `defs`, the top-level definitions written before the
+#   table (`#let` lines; none for a table without topic columns); `call`, the
+#   source that writes the table (the `#table(` of a plain table, or the call
+#   of a table with topic columns); and `member`, the facts a page wrapper
+#   builds the table's member from: `n_topic`, the forms the table can take
+#   (`first` and `last`), `auto`, `asked` (the layout asked for), `rows`,
+#   `marked_lines`, `asks`, `caption`, the column names (`topic_cols`,
+#   `data_cols`) and the words of each data column (`data_words`).
+# @keywords internal
+.typst_table_parts <- function(x, topic_cols = character(0), caption = NULL) {
   caption <- resolve_typst_caption(caption)
   raw_cols <- attr(x, "tabtibble_typst_raw", exact = TRUE)
   if (is.null(raw_cols)) {
@@ -1446,12 +1466,24 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
     vapply(data_cols, function(cn) .typst_cell(.typst_column_text(x[[cn]][i], cn %in% raw_cols)), character(1))
   })
 
-  cat("```{=typst}\n")
+  # The words of each column that is not a topic column: what a page wrapper
+  # checks the column's width against (see `.typst_page_member()`).
+  data_words <- vapply(
+    data_cols,
+    function(cn) .typst_topic_words(c(escape_typst(cn), .typst_column_text(x[[cn]], cn %in% raw_cols))),
+    character(1),
+    USE.NAMES = FALSE
+  )
+  member <- list(
+    n_topic = n_topic, first = form, last = form, auto = auto, asked = topic_layout, rows = n_row,
+    marked_lines = FALSE, asks = FALSE, caption = caption, topic_cols = topic_cols, data_cols = data_cols,
+    data_words = data_words
+  )
   if (n_topic == 0 || n_row == 0) {
     # No group to show: a table as Typst has it, with the topic columns that
     # are not in a heading line in its column header.
     lead <- seq_len(n_topic)[topic_layout != "header"]
-    lines <- c(
+    call <- c(
       "#table(",
       sprintf("  columns: %s,", resolve_typst_widths(x[data_cols], widths, n_lead = length(lead))),
       sprintf("  align: %s,", .typst_array(c(rep("left", length(lead)), align))),
@@ -1459,11 +1491,26 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
       sprintf("  table.header(repeat: true, %s, table.hline(),),", paste(c(topic_heads[lead], heads), collapse = ", ")),
       sprintf("  %s,", vapply(cells, paste, character(1), collapse = ", ")),
       "  table.hline(),",
-      ")",
-      "```"
+      ")"
     )
-    cat(lines, sep = "\n")
-    return(invisible(NULL))
+    # Its columns as written: the topic columns not in a heading line, then
+    # the data columns, each with its words.
+    member$topic_cols <- character(0)
+    member$data_cols <- c(topic_cols[lead], data_cols)
+    member$data_words <- c(
+      vapply(
+        topic_cols[lead],
+        function(cn) .typst_topic_words(c(escape_typst(cn), .typst_column_text(x[[cn]]))),
+        character(1),
+        USE.NAMES = FALSE
+      ),
+      data_words
+    )
+    member$n_topic <- 0L
+    member$first <- 0L
+    member$last <- 0L
+    member$auto <- FALSE
+    return(list(defs = character(0), call = call, member = member))
   }
 
   changes <- topic_group_changes(x, topic_cols)
@@ -1531,22 +1578,25 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
   # mark, a width to measure); its data and the function that builds it;
   # the functions that find its form, which build it to try one; and its
   # call.
-  lines <- c(
+  defs <- c(
     .typst_topic_shared_defs(topic_continued, topic_cols),
     if (any(can_column)) .typst_topic_column_defs(words, repeats, caption),
     if (marked_lines) .typst_topic_line_defs(),
     if (asks || auto) .typst_topic_width_defs(),
     .typst_topic_data(topic_heads, values, pieces, start, index, vapply(cells, .typst_array, character(1))),
     .typst_topic_builder(n_topic, tracks, align, header_cols, heads),
-    if (auto) {
-      c(.typst_topic_auto_defs(n_topic, last), .typst_topic_auto_call(marked_lines, asks, n_row, caption))
-    } else {
-      .typst_topic_call(form, n_topic, marked_lines, asks, n_row, topic_layout, caption)
-    },
-    "```"
+    if (auto) .typst_topic_auto_defs(n_topic, last)
   )
-  cat(lines, sep = "\n")
-  invisible(NULL)
+  call <- if (auto) {
+    .typst_topic_auto_call(marked_lines, asks, n_row, caption)
+  } else {
+    .typst_topic_call(form, n_topic, marked_lines, asks, n_row, topic_layout, caption)
+  }
+  member$first <- if (auto) 0L else form
+  member$last <- last
+  member$marked_lines <- marked_lines
+  member$asks <- asks
+  list(defs = defs, call = call, member = member)
 }
 
 # Long raw-Typst tables must be allowed to break across pages: Typst's
