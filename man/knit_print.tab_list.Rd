@@ -197,7 +197,10 @@ limit is that of the room for marks
 (see \code{render_typst_table()}): the other cells are measured as the first
 row under the column header, so a rule of the document for a row further
 down by its number is not taken into account, and the heights can then
-differ from the table's.
+differ from the table's. A topic column's words are measured as that
+first row shows them, so a rule that makes its text wider can make the
+decision move on, or a table be refused, although its values fit (see
+the stated limits of \code{render_typst_table()}).
 
 A table whose widths cannot be worked out is measured whole instead,
 which is exact and slower: one with a \code{"tabtibble_widths"} value, or in a
