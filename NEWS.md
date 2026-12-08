@@ -51,8 +51,12 @@
   with the same output: the table's data once (each topic column's
   distinct values, and the rows), and one function that builds the table
   in a form, in place of the table written row by row in the form asked
-  for. Code that pins the source needs updating. The source of a long
-  listing is about 40% smaller.
+  for. Code that pins the source needs updating. How long the source is
+  depends on the layout. Of a listing of 3,000 rows, the source is about
+  a third shorter with every topic column as a column (432,257 to 275,024
+  bytes), about a sixth shorter with the outer topic columns in the
+  heading line and the others as columns, and about an eighth longer with
+  every topic column in the heading line (237,374 to 266,451 bytes).
 
 # tabtibble 0.0.2.9002
 
