@@ -12,7 +12,10 @@
   topic_cols = NULL,
   print_fun = NULL,
   tab_prefix = NULL,
-  tab_suffix = "\\n\\n"
+  tab_suffix = "\\n\\n",
+  typst_page = NULL,
+  typst_page_limit = NULL,
+  typst_top_level = TRUE
 )
 }
 \arguments{
@@ -39,7 +42,22 @@ provided it is a function taking arguments of \code{x} (one data.frame to
 print), \code{caption} (the caption for that data.frame), and \code{...}.}
 
 \item{tab_prefix, tab_suffix}{Any text to add before/after each figure (\code{NULL}
-to omit)}
+to omit). \code{tab_suffix} can also be one string for each table, such as
+each table's footnotes; with \code{typst_page} it is inside the wrapper, on
+the pages of the tables.}
+
+\item{typst_page}{How the tables choose the orientation of their pages,
+once for all of them: \code{"none"} (the default, \code{NULL} too), \code{"auto"},
+\code{"portrait"} or \code{"landscape"}. Used only under Quarto with the \code{"typst"}
+backend; see the section on page orientation.}
+
+\item{typst_page_limit}{The wrap limit of \code{"auto"}: a single positive
+number, or \code{NULL} (the default) for the ratio of the heights of the
+text on the page as it is and on the page flipped.}
+
+\item{typst_top_level}{\code{TRUE} (the default) when the tables are printed
+at the top level of the document; \code{FALSE} makes \code{typst_page} \code{"none"},
+with a message, where a caller cannot promise that.}
 }
 \value{
 With \code{tabtibble.knitr.auto.asis} \code{TRUE} (the default), a
@@ -81,6 +99,138 @@ writing directly with \code{cat()} (requiring \code{results='asis'}, with a
 warning when it is missing) -- useful if something downstream needs to
 see the literal \code{cat()} side effect rather than a returned value.
 }
+\section{Page orientation (Typst)}{
+
+
+\strong{The caller's guarantee.} With \code{typst_page} other than \code{"none"}, the
+tables must be printed at the top level of the document: not inside a
+Quarto div (a callout, a layout of columns), a list, or a Typst block,
+box, grid or page header. Typst refuses to change the page inside any of
+these, with the compile error "page configuration is not allowed inside
+of containers", which stops the document, and Typst cannot tell from
+inside the wrapper where it is. Where a table goes on the document's own
+page the wrapper writes no page and nothing fails, so the error comes
+only with a table that changes the page. A caller that cannot promise the
+top level gives \code{typst_top_level = FALSE}: the tables are then printed as
+with \code{"none"}, with a message of class
+\code{tabtibble_message_typst_page_not_top_level}.
+
+Under Quarto with the \code{"typst"} backend (see \code{render_typst_table()}), a
+printed \code{tab_list} (and a \code{tab_tibble}, through its \code{"tabtibble_page"}
+attribute) can choose the orientation of the pages its tables are on, and
+it chooses it once for all of them, so that tables with the same columns
+look alike. The tables, with their captions and with the text of
+\code{tab_suffix} (a table's footnotes), are written inside one wrapper, which
+decides when the document is compiled, from the page's settings and from
+measuring the tables, never from where anything was laid out:
+\itemize{
+\item \code{"none"} (the default): no wrapper; the tables are printed as before.
+\item \code{"auto"}: the first of these steps that every table passes. The \emph{home}
+page is the page as the document sets it where the tables are printed;
+the \emph{flipped} page is the home page turned (\code{page(flipped: true)}),
+used only where its text is wider than the home page's (so a document
+whose page is already landscape never turns a table's page).
+\enumerate{
+\item The home page, every topic column a column (or the layout given):
+no column narrower than the longest word of its values (or of its
+name), no topic value too tall for the page, and the table no more
+than \code{typst_page_limit} times as tall as it would be on the flipped
+page. A table that is not narrowed (nothing in it wraps) passes the
+last test without being measured.
+\item The flipped page, every topic column a column: no column too narrow
+and no value too tall.
+\item The home page, with the fewest outer topic columns in the heading
+line with which every table passes the first two tests of step 1
+(with a \code{tabtibble_topic_layout} of \code{"auto"}).
+\item The same on the flipped page.
+\item The last resort: the flipped page where there is one, with every
+topic column that can be in the heading line in it, and nothing
+refused: a column too narrow for its words lets them run over the
+next column, and a topic column that has to stay a column (a table
+whose every column is a topic column) shows its value in every row.
+}
+\item \code{"portrait"} or \code{"landscape"}: the tables are on a page of that
+orientation (the home page or the flipped page, whichever it is), in
+the first form, from every topic column a column on, that every table
+passes the first two tests of step 1 in there; otherwise in the last
+resort's form on that page. Only the orientation is given; the form is
+still found by measuring.
+}
+
+\code{typst_page_limit} is the wrap limit of step 1. Its default is the ratio
+of the heights of the text on the home page and on the flipped page
+(about 1.4 on US letter with margins of an inch: (11 - 2) / (8.5 - 2)), so
+that by default a table stays on the home page unless the flipped page
+would need fewer pages for it. A larger limit favors the home page, a
+smaller one the flipped page.
+
+The heights and the column widths the decision is made from are worked
+out as Typst lays the table out: each column's width without bounds is
+measured once, the widths Typst then gives the columns in the page's
+width are worked out from them as Typst works them out, and the table's
+height is measured at those widths (only the one wrapping column, where
+one column wraps and the others are one line). These have been checked to
+be exactly the whole table measured (to 0.001pt), under Typst 0.14.2 and
+0.15.1. A table whose cells cannot be read one by one is measured whole
+instead, which is exact and slower: one with a \code{"tabtibble_widths"} value,
+a raw column whose cells are \code{table.cell}s of their own, or a document
+with a \code{column-gutter} for tables or with insets that are not lengths.
+
+A word is taken whole: a column narrower than the longest word of its
+values does not pass, also where the document hyphenates (Quarto's
+template justifies text, and Typst then hyphenates words in cells), so a
+table can go to the flipped page that Typst could have kept by
+hyphenating. Numbers do not wrap, so a table of numbers too wide for the
+page goes to the flipped page rather than being squeezed. The cells of a
+raw column are markup and have no words that can be checked; only the
+column's name is.
+
+Each wrapper says what it decided, in one element of metadata that shows
+nothing (\verb{query(<tabtibble-page>)} in Typst): the layout asked for, the
+step taken, the orientation, and for each table its caption, its form and
+whether a column of it overruns (only the last resort lets one).
+
+What stays as it is, or cannot be done:
+\itemize{
+\item A table too wide even for the flipped page with every topic column in
+the heading line is the last resort: its content overruns.
+\item Typst turns whole pages. A wrapper that turns the page starts its
+tables on a new page and ends them on their own, so the page before
+them can end early and the text after them starts a new page; a
+footnote can be alone on the last turned page.
+\item The turned pages have the document's page header, footer and page
+numbers, laid out across their long side. The PDF has pages of that
+shape, not portrait pages turned by the viewer; printing them on
+portrait paper depends on the printer turning them.
+\item The tables' captions stay with their tables; footnotes stay with them
+only when they are given in \code{tab_suffix}, inside the wrapper.
+\item A PDF/UA-1 document with turned pages compiles under Typst 0.14.2 and
+0.15.1; it has not been checked with a validator.
+\item Deciding costs compile time only where a table is narrowed. Measured on
+US letter with Quarto's margins and 11pt text, a listing of a subject,
+a time, four numbers and a comment, with the subject as a topic column
+(\code{"auto"}) or as a plain column, compiled in (median of three, without
+the wrapper and with it; a comment of up to three words does not wrap
+and the tables stay portrait, one of up to fourteen wraps and they go
+landscape):\tabular{lll}{
+   Table, rows \tab Typst 0.15.1 \tab Typst 0.14.2 \cr
+   topic column, does not wrap, 300 \tab 0.98 s, 1.01 s \tab 1.44 s, 1.43 s \cr
+   topic column, wraps, 300 \tab 1.11 s, 1.15 s \tab 1.56 s, 1.45 s \cr
+   plain, does not wrap, 300 \tab 0.66 s, 0.73 s \tab 1.01 s, 1.12 s \cr
+   plain, wraps, 300 \tab 0.66 s, 0.86 s \tab 1.12 s, 1.34 s \cr
+   topic column, does not wrap, 3,000 \tab 7.5 s, 7.0 s \tab 8.7 s, 9.6 s \cr
+   topic column, wraps, 3,000 \tab 8.3 s, 8.7 s \tab 10.1 s, 8.4 s \cr
+   plain, does not wrap, 3,000 \tab 3.4 s, 4.1 s \tab 3.3 s, 4.7 s \cr
+   plain, wraps, 3,000 \tab 3.6 s, 5.2 s \tab 3.9 s, 4.5 s \cr
+}
+
+
+A table with topic columns costs about nothing more, as the wrapper
+decides its form in place of \code{"auto"}; a plain table up to about a half
+more. The times under 0.14.2 are from another, busier machine.
+}
+}
+
 \seealso{
 Other knitters:
 \code{\link[=knit_print.tab_tibble]{knit_print.tab_tibble()}}
