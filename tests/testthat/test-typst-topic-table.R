@@ -135,6 +135,44 @@ test_that("the Typst functions of the heading line's mark are exactly these", {
   )
 })
 
+test_that("the Typst function that measures a table's width from its cells is exactly this", {
+  expect_identical(
+    .typst_topic_width_defs(),
+    c(
+      "#let tabtibble-topic-cells(whole) = {",
+      "  let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }",
+      "  let columns = range(count).map(column => ())",
+      "  let lines = ()",
+      "  let column = 0",
+      "  let cells = whole.children.map(child => if child.func() == table.header { child.children } else { (child,) })",
+      "  for cell in cells.flatten() {",
+      "    if cell.func() in (table.hline, table.vline) { continue }",
+      "    let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
+      "    if fields == (\"body\",) {",
+      "      columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
+      "      column = calc.rem(column + 1, count)",
+      "    } else if (cell.at(\"colspan\", default: 1) == count",
+      "      and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
+      "      lines.push(cell.body)",
+      "    } else {",
+      "      return none",
+      "    }",
+      "  }",
+      "  (columns: columns, lines: lines)",
+      "}",
+      "#let tabtibble-topic-width(whole) = {",
+      "  let cells = tabtibble-topic-cells(whole)",
+      "  if cells == none { return measure(whole).width }",
+      "  measure(table(",
+      "    columns: whole.columns,",
+      "    ..cells.columns.map(column => stack(..column)),",
+      "    table.cell(colspan: cells.columns.len(), stack(..cells.lines)),",
+      "  )).width",
+      "}"
+    )
+  )
+})
+
 test_that("a table is written as a function of the topic functions it has to be told something for", {
   # Topic columns, a heading line, and asking for room: measured with the
   # functions that only ask for the room, then told which rows start a page
@@ -145,12 +183,12 @@ test_that("a table is written as a function of the topic functions it has to be 
       open = "#let tabtibble-topic-table(tabtibble-topic-first, tabtibble-topic-more, tabtibble-topic-head, tabtibble-topic-line) = table(",
       close = c(
         "#layout(size => context {",
-        "  let claim = measure(tabtibble-topic-table(",
+        "  let claim = tabtibble-topic-width(tabtibble-topic-table(",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-claim,",
         "    tabtibble-topic-line-claim,",
-        "  )).width + 0.01pt <= size.width",
+        "  )) + 0.01pt <= size.width",
         "  let starts = tabtibble-topic-starts(12)",
         "  tabtibble-topic-table(",
         "    tabtibble-topic-first,",
@@ -169,11 +207,11 @@ test_that("a table is written as a function of the topic functions it has to be 
       open = "#let tabtibble-topic-table(tabtibble-topic-first, tabtibble-topic-more, tabtibble-topic-head) = table(",
       close = c(
         "#layout(size => context {",
-        "  let claim = measure(tabtibble-topic-table(",
+        "  let claim = tabtibble-topic-width(tabtibble-topic-table(",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-claim,",
-        "  )).width + 0.01pt <= size.width",
+        "  )) + 0.01pt <= size.width",
         "  let starts = tabtibble-topic-starts(3)",
         "  tabtibble-topic-table(",
         "    tabtibble-topic-first,",
@@ -192,9 +230,9 @@ test_that("a table is written as a function of the topic functions it has to be 
       open = "#let tabtibble-topic-table(tabtibble-topic-line) = table(",
       close = c(
         "#layout(size => {",
-        "  let claim = measure(tabtibble-topic-table(",
+        "  let claim = tabtibble-topic-width(tabtibble-topic-table(",
         "    tabtibble-topic-line-claim,",
-        "  )).width + 0.01pt <= size.width",
+        "  )) + 0.01pt <= size.width",
         "  tabtibble-topic-table(",
         "    tabtibble-topic-line.with(claim: claim),",
         "  )",
@@ -335,10 +373,12 @@ test_that("render_typst_table keeps topic columns as columns whose cells repeat 
   # other row, where it is written with the number of its row: subject S1
   # has four rows and S2 one; analyte X of S1 has three, then Y and X one
   # each. The table has a mark and cells that can be repeated, so it is
-  # written to ask for room for the marks.
+  # written to ask for room for the marks, after the function that measures
+  # the width it would have.
   expect_identical(
     out[-seq_len(1 + length(defs))],
     c(
+      .typst_topic_width_defs(),
       around$open,
       "  columns: 4,",
       "  align: (left, left, right, right,),",
@@ -508,6 +548,7 @@ test_that("render_typst_table asks for room for the marks only where every colum
     attr(d, "tabtibble_widths") <- widths
     out <- capture.output(render_typst_table(d, topic_cols = "subject"))
     expect_identical(sum(out == asking$open), 1L)
+    expect_identical(sum(out == "#let tabtibble-topic-width(whole) = {"), 1L)
     expect_identical(utils::tail(out, length(asking$close) + 1L), c(asking$close, "```"))
     expect_identical(out[12], "  ([S1],),")
   }
@@ -517,6 +558,7 @@ test_that("render_typst_table asks for room for the marks only where every colum
     attr(d, "tabtibble_widths") <- widths
     out <- capture.output(render_typst_table(d, topic_cols = "subject"))
     expect_identical(sum(out == told$open), 1L)
+    expect_false(any(grepl("tabtibble-topic-width", out, fixed = TRUE)))
     expect_identical(utils::tail(out, length(told$close) + 1L), c(told$close, "```"))
     expect_identical(out[12], "  (),")
     expect_false(any(grepl("#layout", out, fixed = TRUE)))
@@ -545,6 +587,7 @@ test_that("render_typst_table marks a repeated heading line: by default, with an
       "```{=typst}",
       .typst_topic_continued_defs("(continued)"),
       .typst_topic_line_defs(),
+      .typst_topic_width_defs(),
       claim$open,
       "  columns: 1,",
       "  align: (right,),",

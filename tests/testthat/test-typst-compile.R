@@ -966,3 +966,30 @@ test_that("a table gives its marks room from one page width on, and compiles wit
   }
   expect_identical(asked, spare > 0.01)
 })
+
+test_that("a table is measured from its cells where it can be, and to the width of the whole table measured", {
+  skip_typst_compile_tests()
+  # A topic column as wide as its marked values.
+  expect_table_width(subject_groups(c(10, 10)), "Subject", "121.61pt", from = "cells")
+  # A heading line with its mark that is wider than the columns under it,
+  # over two topic columns.
+  d <- part_treatment_subject()
+  d$Part <- paste(d$Part, "of the study as it was planned")
+  attr(d, "tabtibble_topic_layout") <- c("header", "column", "column")
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  expect_table_width(d, c("Part", "Treatment", "Subject"), "213.95pt", from = "cells")
+  # Every topic column in the heading line.
+  attr(d, "tabtibble_topic_layout") <- "header"
+  expect_table_width(d, c("Part", "Treatment", "Subject"), "340.17pt", from = "cells")
+  # Columns of a fixed width, and a rule after a row-header column.
+  d <- subject_groups(c(3, 3))
+  attr(d, "tabtibble_widths") <- c(time = "3cm", id = "20pt")
+  attr(d, "tabtibble_header_cols") <- 1
+  expect_table_width(d, "Subject", "172.08pt", from = "cells")
+  # A raw column whose cells set their own inset, which a stack of the
+  # column's cells would not have: such a table is measured whole.
+  d <- subject_groups(c(3, 3))
+  d$time <- "#table.cell(inset: 20pt)[t]"
+  attr(d, "tabtibble_typst_raw") <- "time"
+  expect_table_width(d, "Subject", "135.79pt", from = "whole")
+})

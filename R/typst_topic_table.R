@@ -51,6 +51,65 @@
   )
 }
 
+# The Typst functions that give the width a table has when nothing narrows
+# it, written before each table that asks for room for its marks (see
+# `.typst_topic_table()`).
+#
+# That width is the widest cell of each column, with the heading lines
+# across all of them, so it is measured on a table of one row whose cell in
+# each column is a stack of the column's cells, and whose one spanning cell
+# is a stack of the heading lines (`tabtibble-topic-width`). Typst sizes
+# that table's columns as it sizes the whole table's (the same insets, fixed
+# widths and spanning cells), and lays each cell out once, not once to size
+# its column and once more for its row, with no row to build for each of
+# them.
+#
+# The cells are read from the table itself (`tabtibble-topic-cells`, from
+# `whole.children`): the column header's and the heading lines' from their
+# `table.header`, a rule skipped, a cell in the column it is in by its place
+# in the row. Typst holds a plain cell as a `table.cell` with nothing but
+# its body. A cell with anything else set that is not a heading line as this
+# package writes one (across all the columns, with its alignment) can only
+# come from a raw column and can be anything: a table with one has no cells
+# to give (`none`), and is measured whole.
+#
+# @returns A character vector of Typst source lines.
+# @keywords internal
+.typst_topic_width_defs <- function() {
+  c(
+    "#let tabtibble-topic-cells(whole) = {",
+    "  let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }",
+    "  let columns = range(count).map(column => ())",
+    "  let lines = ()",
+    "  let column = 0",
+    "  let cells = whole.children.map(child => if child.func() == table.header { child.children } else { (child,) })",
+    "  for cell in cells.flatten() {",
+    "    if cell.func() in (table.hline, table.vline) { continue }",
+    "    let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
+    "    if fields == (\"body\",) {",
+    "      columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
+    "      column = calc.rem(column + 1, count)",
+    "    } else if (cell.at(\"colspan\", default: 1) == count",
+    "      and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
+    "      lines.push(cell.body)",
+    "    } else {",
+    "      return none",
+    "    }",
+    "  }",
+    "  (columns: columns, lines: lines)",
+    "}",
+    "#let tabtibble-topic-width(whole) = {",
+    "  let cells = tabtibble-topic-cells(whole)",
+    "  if cells == none { return measure(whole).width }",
+    "  measure(table(",
+    "    columns: whole.columns,",
+    "    ..cells.columns.map(column => stack(..column)),",
+    "    table.cell(colspan: cells.columns.len(), stack(..cells.lines)),",
+    "  )).width",
+    "}"
+  )
+}
+
 # The Typst functions behind the mark of a repeated heading line, written
 # before each table that has a heading line and a mark.
 #
@@ -259,12 +318,13 @@
 #   rows that start a page are found (`tabtibble-topic-starts`, for as many
 #   rows as the table has) and given to the cells that can show a repeat.
 # * A table that asks for room for its marks is called twice. The first call
-#   is only measured, without a bound on its width, with functions that
-#   write plain cells (nothing in it reads where it is laid out) and header
-#   cells and heading lines that ask for the room of their marks. The second
-#   writes the table, with the real functions; its header cells and heading
-#   lines ask too when the measured table is no wider than the place the
-#   table is written in.
+#   is only measured for the width it has when nothing narrows it
+#   (`tabtibble-topic-width`, see `.typst_topic_width_defs()`), with
+#   functions that write plain cells (nothing in it reads where it is laid
+#   out) and header cells and heading lines that ask for the room of their
+#   marks. The second writes the table, with the real functions; its header
+#   cells and heading lines ask too when the measured table is no wider than
+#   the place the table is written in.
 #
 # A table asks only when it measures at least 0.01pt narrower than that
 # place: widths that add up to the place's width within rounding give the
@@ -306,9 +366,9 @@
   call <- c(
     if (asks) {
       c(
-        "  let claim = measure(tabtibble-topic-table(",
+        "  let claim = tabtibble-topic-width(tabtibble-topic-table(",
         paste0("    ", parts$measured, ","),
-        "  )).width + 0.01pt <= size.width"
+        "  )) + 0.01pt <= size.width"
       )
     },
     if (topic_cells) sprintf("  let starts = tabtibble-topic-starts(%d)", rows),
@@ -971,6 +1031,9 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
     cat(.typst_topic_line_defs(), sep = "\n")
     # The number of each row's heading-line group.
     line_group <- cumsum(changes[, n_line])
+  }
+  if (claims) {
+    cat(.typst_topic_width_defs(), sep = "\n")
   }
   around <- .typst_topic_table(topic_cells, marked_lines, claims, n_row)
   cat(around$open, "\n", sep = "")
