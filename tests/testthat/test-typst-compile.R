@@ -440,17 +440,45 @@ test_that("a data cell shows every text as the characters given", {
   expect_identical(unname(shown), markup_shown)
 })
 
-test_that("a number and a date are shown as R formats them", {
+test_that("a number shows a minus sign, and a text or a date the hyphen-minus it has", {
   skip_typst_compile_tests()
   d <- data.frame(
-    id = c("r001", "r002", "r003"),
-    number = c(-1.5, 1e-05, -2e+10),
-    date = as.Date(c("2024-01-05", "1999-12-31", NA))
+    id = c("r001", "r002", "r003", "r004"),
+    whole = c(-3L, 4L, NA, -20L),
+    real = c(-1.5, 1e-10, -1e-10, NA),
+    text = c("-1.5", "x -2", "1e-10", NA),
+    date = as.Date(c("2024-01-05", "1999-12-31", NA, "2000-02-29"))
   )
   page <- compile_typst_table(d, page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
   shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
-  # A hyphen-minus, not Typst's minus sign (U+2212).
-  expect_identical(unname(shown), c("-1.5 2024-01-05", "1e-05 1999-12-31", "-2e+10"))
+  # U+2212 for the sign of a number and of its exponent, in the integer and
+  # the double column; the same characters in a text are a hyphen-minus, as
+  # are those of a date. A missing value is an empty cell.
+  expect_identical(
+    unname(shown),
+    c(
+      "\u22123 \u22121.5 -1.5 2024-01-05",
+      "4 1e\u221210 x -2 1999-12-31",
+      "\u22121e\u221210 1e-10",
+      "\u221220 2000-02-29"
+    )
+  )
+})
+
+test_that("a numeric topic column shows a minus sign, in its column and in the heading line", {
+  skip_typst_compile_tests()
+  d <- data.frame(Change = rep(c(-2.5, 1e-10), each = 2), time = c("t1", "t2", "t1", "t2"), id = sprintf("r%03d", 1:4))
+  page <- compile_typst_table(d, "Change", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  expect_identical(row_line(page, "r001"), c("\u22122.5", "t1", "r001"))
+  expect_identical(row_line(page, "r003"), c("1e\u221210", "t1", "r003"))
+  attr(d, "tabtibble_topic_layout") <- "header"
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  page <- compile_typst_table(d, "Change", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  expect_identical(heading_lines(page, d$id), c("Change: \u22122.5", "Change: 1e\u221210"))
+  # A topic column of text that reads as a number keeps its hyphen-minus.
+  d$Change <- rep(c("-2.5", "1e-10"), each = 2)
+  page <- compile_typst_table(d, "Change", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  expect_identical(heading_lines(page, d$id), c("Change: -2.5", "Change: 1e-10"))
 })
 
 test_that("a topic value in its column shows every text as the characters given", {

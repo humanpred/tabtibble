@@ -67,12 +67,24 @@
   than was escaped: a `//` started a comment and the rest of the cell was
   lost, a leading `- `, `+ ` or `= ` became a bullet, a number or a
   heading, `~` a no-break space, `--` and `...` a dash and an ellipsis, and
-  `'` and `"` typographic quotes. In the `"typst"` backend a number's or a
-  date's `-` was shown as a minus sign (U+2212, which does not paste back
-  as a number); it is now the hyphen-minus R wrote. A line end in a text is
-  shown as a space, as a run of spaces is; a blank line in a column name or
-  in a topic value of a heading line used to stop the compile ("unclosed
-  delimiter").
+  `'` and `"` typographic quotes. In the `"typst"` backend the `-` of a
+  date, or of a text before a digit, was shown as a minus sign (U+2212); it
+  is now the hyphen-minus the text has. A line end in a text is shown as a
+  space, as a run of spaces is; a blank line in a column name or in a topic
+  value of a heading line used to stop the compile ("unclosed delimiter").
+* In the `"typst"` backend a number prints a typographic minus. In a cell
+  of a numeric column (integer or double: the columns that are
+  right-aligned by default), the sign of the number and the sign of its
+  exponent are the minus sign U+2212. tabtibble writes that character
+  itself, so the rule is the same under every Typst version, and it goes by
+  the column's type, not by how a text reads: a column of text, a factor, a
+  date or a date-time, a column name, a caption and the continuation mark
+  show exactly the characters they have, and a hyphen-minus in them stays
+  one ("-1.5" in a text, "2024-01-05"). A numeric topic column is a numeric
+  column: its values have the minus sign in their column and in a heading
+  line. A column named in `tabtibble_typst_raw` is written as given. The
+  rule is the `"typst"` backend's alone; the other backends hand their
+  cells to knitr, tinytable, gt or flextable as before.
 
 # tabtibble 0.0.2.9001
 

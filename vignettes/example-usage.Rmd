@@ -236,6 +236,12 @@ d_tab_topic_aligned <-
   new_tab_tibble()
 ```
 
+A cell shows the characters of its text, whatever Typst would make of them
+as markup. A number is the one exception: in a numeric column the sign of a
+negative number, and of a negative exponent, is the typographic minus sign
+(U+2212) and not the hyphen-minus R writes. A column of text, a date and a
+column name keep the hyphen-minus they have.
+
 The `"typst"` backend frames the data of every table with a rule under the
 column header, which repeats with the header on every page, and a rule at
 the end of the table. Four more attributes on the table adjust it; the

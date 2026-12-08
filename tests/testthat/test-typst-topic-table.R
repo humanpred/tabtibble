@@ -237,6 +237,49 @@ test_that(".typst_content_array writes each text once, and no text as an empty a
   expect_identical(.typst_content_array(character(0)), "()")
 })
 
+test_that(".typst_column_text writes a number's minus as U+2212 and leaves every other hyphen-minus escaped", {
+  # The sign of a number and of its exponent, in an integer and in a double
+  # column; a missing value is an empty cell.
+  expect_identical(.typst_column_text(c(-3L, 4L, NA)), c("\\u{2212}3", "4", ""))
+  expect_identical(
+    .typst_column_text(c(-1.5, 1e-10, -1e-10, 2e+10, -Inf, NA)),
+    c("\\u{2212}1.5", "1e\\u{2212}10", "\\u{2212}1e\\u{2212}10", "2e\\+10", "\\u{2212}Inf", "")
+  )
+  # A text, a factor, a date and a date-time are not numbers: their `-` is
+  # escaped, which Typst shows as a hyphen-minus.
+  expect_identical(.typst_column_text(c("-1.5", "x -2", "1e-10", NA)), c("\\-1.5", "x \\-2", "1e\\-10", ""))
+  expect_identical(.typst_column_text(factor(c("-1", "a-b"))), c("\\-1", "a\\-b"))
+  expect_identical(.typst_column_text(as.Date(c("2024-01-05", NA))), c("2024\\-01\\-05", ""))
+  expect_identical(
+    .typst_column_text(as.POSIXct("2024-01-05 10:00:00", tz = "UTC")),
+    "2024\\-01\\-05 10:00:00"
+  )
+  # A raw column is written as given, a number in it too.
+  expect_identical(.typst_column_text(c(-1.5, 2), raw = TRUE), c("-1.5", "2"))
+  expect_identical(.typst_column_text("$-x$", raw = TRUE), "$-x$")
+  # No cell.
+  expect_identical(.typst_column_text(numeric(0)), character(0))
+  expect_identical(.typst_column_text(character(0)), character(0))
+})
+
+test_that("render_typst_table writes the minus of a numeric column, a topic column among them", {
+  d <- data.frame(dose = c(-1.5, -1.5), label = c("-1.5", "a-b"), change = c(-2L, 3L))
+  attr(d, "tabtibble_topic_continued") <- ""
+  out <- capture.output(render_typst_table(d, topic_cols = "dose"))
+  expect_identical(
+    table_source(out)[5:6],
+    c(
+      "  tabtibble-topic-first(1)[\\u{2212}1.5], [\\-1.5], [\\u{2212}2],",
+      "  tabtibble-topic-more(1)[\\u{2212}1.5], [a\\-b], [3],"
+    )
+  )
+  # The word the column must be wide enough for is the number as shown.
+  expect_identical(out[9], "  ([\\u{2212}1.5],),")
+  attr(d, "tabtibble_topic_layout") <- "header"
+  out <- capture.output(render_typst_table(d, topic_cols = "dose"))
+  expect_identical(out[6], "  table.header(level: 2, table.cell(colspan: 2, align: left)[*\\u{2212}1.5*]),")
+})
+
 test_that(".typst_string quotes a string for Typst code", {
   expect_identical(.typst_string(c("Part", "a \"b\" \\ c")), c("\"Part\"", "\"a \\\"b\\\" \\\\ c\""))
   expect_identical(.typst_string(character(0)), character(0))

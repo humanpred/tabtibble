@@ -346,8 +346,15 @@
 
 # A column's cells as Typst markup: each cell's display text, formatted on
 # its own (formatting the column as a whole would give numbers a common
-# number of decimals) and then escaped, whatever the column's type: a
-# number has a `-` that Typst would make a minus sign, and a date has two.
+# number of decimals) and then escaped, whatever the column's type, so
+# that a cell shows the characters of its text: the `-` of a text or of a
+# date stays a hyphen-minus.
+#
+# A number is the exception. In a numeric column (`is.numeric()`, the
+# columns that are right-aligned by default) the `-` of a number's sign and
+# of its exponent is written as the minus sign, U+2212, with the escape
+# Typst markup has for a character by its number. So which `-` is a minus
+# is decided here, by the column's type, and not by Typst reading the text.
 #
 # @param x A column.
 # @param raw Whether the column's cells are Typst markup already, written
@@ -356,7 +363,14 @@
 # @keywords internal
 .typst_column_text <- function(x, raw = FALSE) {
   text <- vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
-  if (raw) text else escape_typst(text)
+  if (raw) {
+    return(text)
+  }
+  text <- escape_typst(text)
+  if (is.numeric(x)) {
+    text <- gsub("\\-", "\\u{2212}", text, fixed = TRUE)
+  }
+  text
 }
 
 # The text of a topic heading line: the topic values, outer to inner.
@@ -808,8 +822,16 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   markdown fallback outside Quarto) a raw column is escaped like any
 #'   other and its markup shows literally.
 #'
-#' Column names, in the column header and in the heading line, are escaped
-#' like cell text.
+#' Cell text is escaped (see `escape_typst()`), so a cell shows the
+#' characters of its text, and column names, in the column header and in
+#' the heading line, are escaped like cell text. A number is the exception:
+#' in a cell of a numeric column (`is.numeric()`, the columns that are
+#' right-aligned by default), the `-` of the number's sign and of its
+#' exponent is written as the minus sign, U+2212. That goes by the column's
+#' type, not by how a text reads: the `-` of a column of text, of a factor,
+#' of a date or a date-time, of a column name and of the continuation mark
+#' stays a hyphen-minus. A numeric topic column is a numeric column, and
+#' its values have the minus sign in their column and in the heading line.
 #'
 #' @param x A data.frame.
 #' @param topic_cols Character vector of column names (outer to inner) whose
