@@ -59,7 +59,15 @@ topic columns to the heading line. The words are measured as the
 table's body shows them, so a rule of the document for the column
 header's row (bold, a larger size) does not change whether a column is
 wide enough for its values; the \code{"auto"} layout measures them the same
-way.
+way. A rule for a body row by its number is not taken into account
+beyond the first: the words are measured as the table's first row
+under the column header shows them (row 1, or row 2 under a heading
+line). So a rule that makes that row's text wider
+(\verb{#show table.cell.where(y: 1): set text(size: 14pt)}) can refuse a
+table whose values fit, or stop an \code{"auto"} table, and one for another
+row is not checked; style rows by something other than their number,
+or put the topic column in the heading line (a topic column takes no
+\code{"tabtibble_widths"} value).
 \item \code{"header"} puts the topic column in the heading line: one line above
 the group's rows with the values of all the topic columns that are in
 it, outer to inner, separated by ", " and left-aligned, as a repeating
