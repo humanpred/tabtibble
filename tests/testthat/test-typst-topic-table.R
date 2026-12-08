@@ -1216,7 +1216,8 @@ test_that("resolve_typst_topic_layout refuses values that are not a layout, or n
   for (bad in list("row", 1, NA_character_, c("column", NA), character(0), TRUE, c("header", "row"))) {
     expect_error(
       resolve_typst_topic_layout(bad, topics),
-      regexp = "`tabtibble_topic_layout` must be \"column\" or \"header\", once for all the topic columns or once for each"
+      regexp = "`tabtibble_topic_layout` must be \"column\" or \"header\", once for all the topic columns or once for each, or \"auto\".",
+      fixed = TRUE
     )
     attr(d, "tabtibble_topic_layout") <- bad
     expect_error(
