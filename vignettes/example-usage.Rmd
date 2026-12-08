@@ -246,6 +246,42 @@ attr(conc_auto, "tabtibble_topic_layout") <- "auto"
 Only the outermost topic columns can be in the heading line: `c("column",
 "header")` is an error.
 
+### Page orientation (`tabtibble_page`)
+
+A `tab_tibble` can also choose the orientation of the pages its tables are
+on, once for all its tables, so that tables with the same columns look
+alike. Set its `tabtibble_page` attribute to `"auto"` (or force
+`"portrait"` or `"landscape"`); `"none"`, the default, prints as before.
+It works under Quarto with the `"typst"` backend; with any other backend
+the attribute does nothing.
+
+With `"auto"`, the tables stay on the document's own page with every topic
+column a column when they fit there and are no more than
+`tabtibble_page_limit` times as tall as on the page turned (by default the
+ratio of the two pages' text heights, so they stay unless the turned page
+would need fewer pages). Otherwise they go on the turned page as they are;
+otherwise topic columns move to the heading line on the document's page,
+then on the turned one; and as a last resort the tables go on the turned
+page with every topic column in the heading line, where what is too wide
+runs over instead of stopping the document.
+
+**The tables must be printed at the top level of the document**, not
+inside a callout, a layout of columns or any other container: Typst cannot
+turn a page inside one, and the document then stops with a compile error.
+A report generator that cannot promise this gives
+`knit_print(typst_top_level = FALSE)`, which prints the tables without
+turning any page. Give the tables' footnotes as `tab_suffix`, one per
+table, so that they are on the tables' pages.
+
+```{r page-example}
+d_tab_page <- d_tab_topic
+attr(d_tab_page, "tabtibble_page") <- "auto"
+```
+
+See `?knit_print.tab_list` for the rules in full, the compile time, and
+what stays as it is (a page is turned whole, so the turned pages start and
+end the tables).
+
 Without `topic_cols`, the `"typst"` backend is an ordinary table whose
 column header repeats on every page. The other backends ignore
 `topic_cols` gracefully: the named columns stay as ordinary columns, so

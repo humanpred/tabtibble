@@ -88,47 +88,71 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #'   used only where its text is wider than the home page's (so a document
 #'   whose page is already landscape never turns a table's page).
 #'   1. The home page, every topic column a column (or the layout given):
-#'      no column narrower than the longest word of its values (or of its
-#'      name), no topic value too tall for the page, and the table no more
-#'      than `typst_page_limit` times as tall as it would be on the flipped
-#'      page. A table that is not narrowed (nothing in it wraps) passes the
-#'      last test without being measured.
-#'   2. The flipped page, every topic column a column: no column too narrow
-#'      and no value too tall.
+#'      the table *fits* (no column narrower than the longest word of its
+#'      values or of its header, no heading line narrower than the longest
+#'      word in it, and no topic value too tall for the page), and it is no
+#'      more than `typst_page_limit` times as tall as it would be on the
+#'      flipped page. A table that is not narrowed (nothing in it wraps)
+#'      passes the last test without being measured.
+#'   2. The flipped page, every topic column a column, where the table fits.
 #'   3. The home page, with the fewest outer topic columns in the heading
-#'      line with which every table passes the first two tests of step 1
-#'      (with a `tabtibble_topic_layout` of `"auto"`).
+#'      line with which every table fits (with a `tabtibble_topic_layout` of
+#'      `"auto"`). All the tables take that same form.
 #'   4. The same on the flipped page.
 #'   5. The last resort: the flipped page where there is one, with every
 #'      topic column that can be in the heading line in it, and nothing
-#'      refused: a column too narrow for its words lets them run over the
-#'      next column, and a topic column that has to stay a column (a table
+#'      refused: a column or a heading line too narrow for its words lets
+#'      them run over, and a topic column that has to stay a column (a table
 #'      whose every column is a topic column) shows its value in every row.
 #' * `"portrait"` or `"landscape"`: the tables are on a page of that
-#'   orientation (the home page or the flipped page, whichever it is), in
-#'   the first form, from every topic column a column on, that every table
-#'   passes the first two tests of step 1 in there; otherwise in the last
+#'   orientation (the home page or the flipped page, whichever it is, where
+#'   the page can be turned), in the first form, from every topic column a
+#'   column on, in which every table fits there; otherwise in the last
 #'   resort's form on that page. Only the orientation is given; the form is
-#'   still found by measuring.
+#'   still found by measuring. The step recorded is 1 or 3 on the home page,
+#'   2 or 4 on the flipped one, and 5 for the last resort.
+#'
+#' A page of automatic size in a direction (`width: auto` or `height: auto`)
+#' grows with its content that way, so it is never turned, a table on a page
+#' of automatic width is never too narrow, and one on a page of automatic
+#' height is never too tall: the steps that can still be decided are taken
+#' on the home page (1, then 3, then the last resort, without the wrap
+#' limit), and the record's orientation is `"auto"`.
 #'
 #' `typst_page_limit` is the wrap limit of step 1. Its default is the ratio
 #' of the heights of the text on the home page and on the flipped page
 #' (about 1.4 on US letter with margins of an inch: (11 - 2) / (8.5 - 2)), so
 #' that by default a table stays on the home page unless the flipped page
 #' would need fewer pages for it. A larger limit favors the home page, a
-#' smaller one the flipped page.
+#' smaller one the flipped page. A table's height changes in steps with the
+#' page's width (a cell wraps to one more line or not), while the default
+#' limit changes smoothly with it, so near the boundary a small change of
+#' the page's width can change the choice, each time following the rule.
 #'
 #' The heights and the column widths the decision is made from are worked
 #' out as Typst lays the table out: each column's width without bounds is
-#' measured once, the widths Typst then gives the columns in the page's
-#' width are worked out from them as Typst works them out, and the table's
-#' height is measured at those widths (only the one wrapping column, where
-#' one column wraps and the others are one line). These have been checked to
-#' be exactly the whole table measured (to 0.001pt), under Typst 0.14.2 and
-#' 0.15.1. A table whose cells cannot be read one by one is measured whole
-#' instead, which is exact and slower: one with a `"tabtibble_widths"` value,
-#' a raw column whose cells are `table.cell`s of their own, or a document
-#' with a `column-gutter` for tables or with insets that are not lengths.
+#' measured once (its column header in the header's row of a table, so that
+#' a rule of the document for that row applies), the widths Typst then gives
+#' the columns in the page's width are worked out from them as Typst works
+#' them out, and the table's height is measured at those widths (only the
+#' one wrapping column, where one column wraps and the others are one line).
+#' Under Typst 0.14.2 and 0.15.1 these are the whole table measured, to
+#' 0.001pt, also under rules of the document for the column header's row
+#' (bold, smaller, larger text). The limit is that of the room for marks
+#' (see `render_typst_table()`): the other cells are measured as the first
+#' row under the column header, so a rule of the document for a row further
+#' down by its number is not taken into account, and the heights can then
+#' differ from the table's.
+#'
+#' A table whose widths cannot be worked out is measured whole instead,
+#' which is exact and slower: one with a `"tabtibble_widths"` value, or in a
+#' document with a `column-gutter` for tables or with insets that are not
+#' lengths. A raw cell that is a `table.cell` of its own is read as its body
+#' when it only styles itself (`fill`, `stroke`, `align`); one that sets
+#' anything else (an inset, a span) cannot be read, and its table is then
+#' taken to fit where none of its topic columns is a column (as the
+#' `"auto"` topic layout takes such a table), nothing more of it being
+#' checked.
 #'
 #' A word is taken whole: a column narrower than the longest word of its
 #' values does not pass, also where the document hyphenates (Quarto's
@@ -142,7 +166,8 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #' Each wrapper says what it decided, in one element of metadata that shows
 #' nothing (`query(<tabtibble-page>)` in Typst): the layout asked for, the
 #' step taken, the orientation, and for each table its caption, its form and
-#' whether a column of it overruns (only the last resort lets one).
+#' whether it overruns (only the last resort lets a column or a heading line
+#' overrun).
 #'
 #' What stays as it is, or cannot be done:
 #'
@@ -206,7 +231,10 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #' @param typst_page How the tables choose the orientation of their pages,
 #'   once for all of them: `"none"` (the default, `NULL` too), `"auto"`,
 #'   `"portrait"` or `"landscape"`. Used only under Quarto with the `"typst"`
-#'   backend; see the section on page orientation.
+#'   backend; with any other backend it does nothing. Other than `"none"`,
+#'   the tables must be printed at the top level of the document, not inside
+#'   any container, or a table that turns the page stops the document (see
+#'   the section on page orientation, and `typst_top_level`).
 #' @param typst_page_limit The wrap limit of `"auto"`: a single positive
 #'   number, or `NULL` (the default) for the ratio of the heights of the
 #'   text on the page as it is and on the page flipped.

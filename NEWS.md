@@ -34,6 +34,14 @@
     are landscape pages in the PDF; a word in a cell is taken whole, also
     where the document hyphenates, so a table can be turned that Typst
     could have kept by hyphenating.
+  * A page of automatic width or height is never turned; on it the steps
+    that can still be decided are taken on the document's page.
+  * The heights and widths decided from are the table's own, measured as
+    Typst lays it out (the column header in its row, so the document's
+    rules for that row count); a rule for a body row by its number is not
+    taken into account. A raw `table.cell` that only styles itself is read
+    as its body; one that sets an inset or a span is not, and its table is
+    taken to fit where no topic column of it is a column.
   * Deciding costs compile time only where a table is narrowed; see
     `?knit_print.tab_list` for times under Typst 0.14.2 and 0.15.1.
 
