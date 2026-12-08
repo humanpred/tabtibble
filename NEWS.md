@@ -51,8 +51,11 @@
     Typst lays it out (the column header in its row, so the document's
     rules for that row count); a rule for a body row by its number is not
     taken into account. A raw `table.cell` that only styles itself is read
-    as its body; one that sets an inset or a span is not, and its table is
-    taken to fit where no topic column of it is a column.
+    as its body; one that sets an inset is read as its body as a lower
+    bound, so its table is decided from what can be read of it; one that
+    spans rows or columns is not read, and its table is taken to fit where
+    no topic column of it is a column. The record says `none` (not
+    checked) for whether such a table overruns.
   * Deciding costs compile time only where a table is narrowed; see
     `?knit_print.tab_list` for times under Typst 0.14.2 and 0.15.1.
 

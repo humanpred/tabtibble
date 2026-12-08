@@ -34,6 +34,12 @@
 // A cell's own settings that do not change its size: a cell with only these
 // is measured as its body.
 #let tabtibble-page-styling = ("body", "fill", "stroke", "align", "breakable")
+// The cells of a table by column. A cell with settings of its own that can
+// change its size (an inset, say) but that stays in one column and one row
+// is read as its body, which is no wider than the cell can be with its own
+// inset of zero: the table is then not `exact`, and what is worked out from
+// it is a lower bound of its widths. A cell that spans columns (other than
+// a heading line) or rows leaves the columns of the others unknown: `none`.
 #let tabtibble-page-cells(whole) = {
   let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }
   let head = ()
@@ -41,7 +47,9 @@
   let columns = range(count).map(column => ())
   let lines = ()
   let column = 0
+  let exact = true
   let plain(cell) = cell.func() != table.cell or cell.fields().keys().all(field => field in tabtibble-page-styling)
+  let single(cell) = cell.at("colspan", default: 1) == 1 and cell.at("rowspan", default: 1) == 1
   let body(cell) = if cell.func() == table.cell { cell.body } else { cell }
   for child in whole.children {
     let header = child.func() == table.header
@@ -50,7 +58,8 @@
       let k = 0
       for cell in child.children {
         if cell.func() in (table.hline, table.vline) { continue }
-        if not plain(cell) { return none }
+        if not single(cell) { return none }
+        if not plain(cell) { exact = false }
         heads.at(calc.rem(k, count)).push(body(cell))
         k += 1
       }
@@ -58,7 +67,8 @@
     }
     for cell in if header { child.children } else { (child,) } {
       if cell.func() in (table.hline, table.vline) { continue }
-      if plain(cell) {
+      if plain(cell) or (single(cell) and not header) {
+        if not plain(cell) { exact = false }
         columns.at(column).push(body(cell))
         column = calc.rem(column + 1, count)
       } else if (cell.at("colspan", default: 1) == count and cell.fields().keys().all(field => field in ("body", "colspan", "align"))) {
@@ -68,7 +78,7 @@
       }
     }
   }
-  (head: head, heads: heads, columns: columns, lines: lines, count: count)
+  (head: head, heads: heads, columns: columns, lines: lines, count: count, exact: exact)
 }
 #let tabtibble-page-tallest(width, bodies) = calc.max(0pt, ..bodies.map(body => measure(width: width, body).height))
 #let tabtibble-page-unhyphenated(values) = values.map(value => {
@@ -114,10 +124,12 @@
 // its values or of its header, no heading line is narrower than the longest
 // word in it, and no topic value, under the column header and the tallest
 // heading line, is taller than the area: measured on a probe of the form's
-// cells (as tabtibble's "auto" layout measures one). A form whose cells
-// cannot be read one by one fits where it has no topic column left as a
-// column, as tabtibble's "auto" layout takes such a table; nothing else of it
-// can be checked.
+// cells (as tabtibble's "auto" layout measures one). A form with cells read
+// as their bodies (not `exact`) is checked on those, which is what can be
+// known of it: a table too wide even so does not fit. A form whose cells
+// cannot be placed in their columns fits where it has no topic column left
+// as a column, as tabtibble's "auto" layout takes such a table; nothing else
+// of it can be checked.
 #let tabtibble-page-probe-fits(m, form, area) = {
   let whole = (m.whole)(form)
   let cells = tabtibble-page-cells(whole)
@@ -196,7 +208,7 @@
   let cells = tabtibble-page-cells(whole)
   let insets = tabtibble-page-insets()
   let readable = (
-    cells != none and insets != none
+    cells != none and cells.exact and insets != none
       and (type(whole.columns) == int or whole.columns.all(column => column == auto))
       and table.column-gutter in (auto, 0pt, (), none)
   )
@@ -358,11 +370,16 @@
     asked: asked,
     step: decision.step,
     orientation: if area.width == none or area.height == none { "auto" } else if area.landscape { "landscape" } else { "portrait" },
-    tables: members.zip(decision.forms).map(((m, form)) => (
-      caption: m.caption,
-      form: form,
-      overruns: if decision.lenient { tabtibble-page-overruns(m, form, area) } else { false },
-    )),
+    tables: members.zip(decision.forms).map(((m, form)) => {
+      let cells = tabtibble-page-cells((m.whole)(form))
+      (
+        caption: m.caption,
+        form: form,
+        overruns: if cells == none or not cells.exact { none } else if decision.lenient {
+          tabtibble-page-overruns(m, form, area)
+        } else { false },
+      )
+    }),
   )
 }
 #let tabtibble-page(members, asked: "auto", limit: auto, body) = context {

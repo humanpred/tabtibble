@@ -682,3 +682,33 @@ test_that("a rule for the column header's row that widens its text changes no de
     }
   }
 })
+
+test_that("a table with raw cells of their own size is decided on what can be read of it, and its record says it was not checked", {
+  skip_typst_compile_tests()
+  value <- function(j) sprintf("%s%02d", strrep("w", 16), j)
+  wide <- as.data.frame(stats::setNames(lapply(1:12, function(j) rep(value(j), 6)), sprintf("c%02d", 1:12)))
+  wide$id <- sprintf("r%d", 1:6)
+  raw <- wide
+  raw$c01 <- sprintf("#table.cell(inset: 2pt)[%s]", raw$c01)
+  attr(raw, "tabtibble_typst_raw") <- "c01"
+  plain <- compile_typst_pages(typst_page_document(list(wide), page = page_letter))
+  decided <- compile_typst_pages(typst_page_document(list(raw), page = page_letter))
+  # The readable columns alone are too wide for the home page: it moves on
+  # as the same table with plain cells does, and its record does not claim
+  # that it was checked.
+  expect_false(plain$decisions$step == 1L)
+  expect_identical(decided$decisions[c("step", "orientation")], plain$decisions[c("step", "orientation")])
+  expect_identical(decided$decisions$overruns, "none")
+  expect_identical(plain$decisions$overruns, if (plain$decisions$step == 5L) "true" else "false")
+  # A small one stays on the home page, unchecked.
+  small <- data.frame(kk = sprintf("#table.cell(inset: 2pt)[k%d]", 1:4), v = 1:4, id = sprintf("r%d", 1:4))
+  attr(small, "tabtibble_typst_raw") <- "kk"
+  res <- compile_typst_pages(typst_page_document(list(small), page = page_letter))
+  expect_identical(res$decisions[c("step", "orientation", "overruns")], data.frame(step = 1L, orientation = "portrait", overruns = "none"), ignore_attr = TRUE)
+  # A cell that spans two rows leaves the columns of the others unknown:
+  # nothing of the table can be checked, and it is taken to fit.
+  spanning <- data.frame(kk = c("#table.cell(rowspan: 2)[k]", "x", "y", "z"), id = sprintf("r%d", 1:4))
+  attr(spanning, "tabtibble_typst_raw") <- "kk"
+  res <- compile_typst_pages(typst_page_document(list(spanning), page = page_letter))
+  expect_identical(res$decisions[c("step", "overruns")], data.frame(step = 1L, overruns = "none"), ignore_attr = TRUE)
+})

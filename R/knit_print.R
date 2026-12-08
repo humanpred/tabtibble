@@ -148,11 +148,15 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #' which is exact and slower: one with a `"tabtibble_widths"` value, or in a
 #' document with a `column-gutter` for tables or with insets that are not
 #' lengths. A raw cell that is a `table.cell` of its own is read as its body
-#' when it only styles itself (`fill`, `stroke`, `align`); one that sets
-#' anything else (an inset, a span) cannot be read, and its table is then
-#' taken to fit where none of its topic columns is a column (as the
-#' `"auto"` topic layout takes such a table), nothing more of it being
-#' checked.
+#' when it only styles itself (`fill`, `stroke`, `align`). One that sets
+#' something that can change its size (an inset) is also read as its body,
+#' as a lower bound: its table, a plain table too, is decided from what can
+#' be read of it, so a table too wide even so moves on through the steps,
+#' and what cannot be known is taken to fit. One that spans rows or columns
+#' leaves the others' columns unknown: its table fits where none of its
+#' topic columns is a column (as the `"auto"` topic layout takes such a
+#' table), nothing more of it being checked. The record of such tables says
+#' `none` for whether they overrun: not checked.
 #'
 #' A word is taken whole: a column narrower than the longest word of its
 #' values does not pass, also where the document hyphenates (Quarto's
