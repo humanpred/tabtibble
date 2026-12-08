@@ -255,3 +255,43 @@ word_places <- function(pages, drop = character(0)) {
   })
   do.call(rbind, places)
 }
+
+# A document of one table with topic columns, with the table told which of
+# its rows start a page by the test and not by where its rows are: every
+# row (each cell that can show a repeat then shows it), or none.
+#
+# @param src Typst source lines; the line that asks where the rows are must
+#   be there once.
+# @param shown Whether every row is said to start a page.
+tell_repeats <- function(src, shown) {
+  asks <- grep("^  let starts = tabtibble-topic-starts\\([0-9]+\\)$", src)
+  expect_identical(length(asks), 1L)
+  rows <- sub("^  let starts = tabtibble-topic-starts\\(([0-9]+)\\)$", "\\1", src[asks])
+  src[asks] <- if (shown) sprintf("  let starts = range(%s).map(row => true)", rows) else "  let starts = ()"
+  src
+}
+
+# The part of each page that one of several tables in a document has: from
+# the table's column header on that page down to the next column header of
+# another table, or to the page's end.
+#
+# @param pages `pdftools::pdf_data()` of the PDF.
+# @param header A word that only this table's column header has.
+# @param others Such a word for each of the other tables.
+# @returns `pages`, each with only the table's words (none where the table
+#   is not on the page).
+table_parts <- function(pages, header, others) {
+  lapply(pages, function(page) {
+    top <- page$y[page$text == header]
+    if (length(top) == 0) {
+      return(page[0, ])
+    }
+    below <- page$y[page$text %in% others & page$y > top]
+    page[page$y >= top & page$y < min(below, Inf), ]
+  })
+}
+
+# Which pages have rows of a table.
+pages_with <- function(pages, d) {
+  vapply(pages, function(page) any(d$id %in% page$text), logical(1))
+}

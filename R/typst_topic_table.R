@@ -7,9 +7,9 @@
 # * "column" reproduces LaTeX's TopicLongTable: the topic column stays a
 #   column at the left of the table, and its value is printed in the group's
 #   first row and in the first row of each page (or page column) the group
-#   continues onto. Typst has no table element that does this, so each topic
-#   cell decides for itself, from where it and the cell above it were laid
-#   out (see `.typst_topic_column_defs()`).
+#   continues onto. Typst has no table element that does this, so the table
+#   finds the rows that start a page, from where its rows were laid out, and
+#   tells its cells (see `.typst_topic_column_defs()`).
 # * "header" writes the value in the heading line above the group's rows, a
 #   `table.header(level: 2, ...)` row, which Typst repeats under the column
 #   header (see `.typst_topic_line_defs()` for how a repeat is marked).
@@ -24,7 +24,7 @@
 #   so a mark that does not fit the text's last line takes a line of its own
 #   and is left out; it is never squeezed in over the next column.
 # * Whether the columns are wide enough for that is the table's own choice,
-#   made once (`.typst_topic_claim()`): where the table with room for every
+#   made once (`.typst_topic_table()`): where the table with room for every
 #   mark is no wider than the place it is written in, a topic column asks
 #   for the width of its widest marked value and a heading line for that of
 #   its marked text, each with a block of that width and no height
@@ -94,15 +94,26 @@
 # The Typst functions behind the "column" topic layout, written before each
 # table that uses it.
 #
-# A topic cell records where it was laid out (`tabtibble-topic-mark`) in a
-# per-column state, so the cell below it can tell whether it starts a new
-# page or page column (`tabtibble-topic-moved`: another page, or higher up
-# the same page). The two kinds of cell:
+# Which rows start a page (or a page column) is worked out once for the
+# whole table, and the cells are told: each row has one marker, in its first
+# topic cell (`tabtibble-topic-row`, metadata that shows nothing), and the
+# `context` the table is written in (see `.typst_topic_table()`) asks where
+# the table's markers were laid out. A row starts a page when its marker is
+# on another page than the marker of the row above, or higher up the same
+# page (`tabtibble-topic-starts`). The markers are the first of that label
+# after the table's own start, as many as the table has rows, so the tables
+# of a document do not read each other's. The two kinds of cell:
 #
 # * `tabtibble-topic-first`, a group's first row: the value.
 # * `tabtibble-topic-more`, every other row: the value hidden, and over it
-#   the value again, visible, when the cell starts a page, with the mark
+#   the value again, visible, when its row starts a page, with the mark
 #   where the mark adds no line (`tabtibble-topic-room`).
+#
+# A cell has no `context` of its own for this: cells that each read a state
+# written by the cell above cost a layout pass of the whole table for every
+# step from where a row is to what its cell shows, with every cell worked
+# out again in each pass, which is several times the layout of a plain
+# table.
 #
 # Typst lays a document out repeatedly until what `context` reads stops
 # changing, gives up after five passes, and then writes a wrong PDF with
@@ -113,7 +124,10 @@
 #   shows: the hidden value, without the mark. The visible repeat is placed
 #   out of the flow, exactly over the hidden one, and takes no space. So
 #   every row of a group is as tall as its topic value, also where the value
-#   wraps, and exactly as tall as in a table without a mark.
+#   wraps, and exactly as tall as in a table without a mark. The markers
+#   are where they are whichever rows are told that they start a page: the
+#   first layout already has every row in its final place, and the second
+#   shows the repeats.
 # * Every topic cell is one unbreakable block. Typst then never splits a row
 #   across pages because of its topic cell (it moves the row), so the repeat
 #   and the hidden value under it are always in one piece on one page.
@@ -171,12 +185,13 @@
     "#let tabtibble-topic-repeats = (",
     paste0("  ", repeats, ","),
     ")",
-    "#let tabtibble-topic-at(level) = state(\"tabtibble-topic-at-\" + str(level), none)",
-    "#let tabtibble-topic-mark(level) = context tabtibble-topic-at(level).update(here().position())",
-    "#let tabtibble-topic-moved(level) = {",
-    "  let prev = tabtibble-topic-at(level).get()",
-    "  let pos = here().position()",
-    "  prev == none or prev.page != pos.page or pos.y < prev.y",
+    "#let tabtibble-topic-row = [#metadata(none)<tabtibble-topic-row>]",
+    "#let tabtibble-topic-starts(rows) = {",
+    "  let markers = query(selector(<tabtibble-topic-row>).after(here()))",
+    "  let places = markers.slice(0, calc.min(rows, markers.len())).map(marker => marker.location().position())",
+    "  range(places.len()).map(row => {",
+    "    row == 0 or places.at(row).page != places.at(row - 1).page or places.at(row).y < places.at(row - 1).y",
+    "  })",
     "}",
     "#let tabtibble-topic-fits(level, body) = place(top + left, layout(size => context {",
     "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
@@ -196,7 +211,7 @@
     "      + \" more width, or put topic columns in the heading line (the table's tabtibble_topic_layout attribute).\")",
     "  }",
     "}))",
-    "#let tabtibble-topic-plain(level, body) = body",
+    "#let tabtibble-topic-plain(..cell) = cell.pos().last()",
     "#let tabtibble-topic-claim(level, body) = stack(body, context block(",
     "  width: measure(stack(..tabtibble-topic-repeats.at(level - 1).map(value => value + tabtibble-topic-continued))).width,",
     "  height: 0pt,",
@@ -216,38 +231,40 @@
     "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
     "  tabtibble-topic-fits(level, body)",
-    "  tabtibble-topic-mark(level)",
+    "  if level == 1 { tabtibble-topic-row }",
     "  body",
     "})",
-    "#let tabtibble-topic-more(level, body) = block(breakable: false, {",
+    "#let tabtibble-topic-more(starts, row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
-    "  context if tabtibble-topic-moved(level) {",
+    "  if starts.at(row - 1, default: false) {",
     "    place(top + left, pdf.artifact(layout(size => {",
     "      body",
     "      if tabtibble-topic-room(size.width, body, tabtibble-topic-continued) { tabtibble-topic-continued }",
     "    })))",
     "    tabtibble-topic-fits(level, body)",
     "  }",
-    "  tabtibble-topic-mark(level)",
+    "  if level == 1 { tabtibble-topic-row }",
     "  hide(body)",
     "})"
   )
 }
 
-# The Typst source around a table that gives its marks room where it has
-# the room. The table is written as a function of its topic functions and
-# called twice:
+# The Typst source around a table that has to be told something before it
+# is written: which of its rows start a page, and whether it has room for
+# its marks. Such a table is written as a function of the topic functions
+# that depend on the answer; its parameters have the names of the functions
+# they stand for, so a table's rows are written the same either way.
 #
-# * The first call is only measured, without a bound on its width, with
-#   functions that write plain cells (nothing in it reads where it is laid
-#   out) and header cells and heading lines that ask for the room of their
-#   marks.
-# * The second writes the table, with the real functions; its header cells
-#   and heading lines ask too when the measured table is no wider than the
-#   place the table is written in.
-#
-# The parameters have the names of the functions they stand for, so a
-# table's rows are written the same whether it asks or not.
+# * A table with topic columns is called in a `context`, which is where the
+#   rows that start a page are found (`tabtibble-topic-starts`, for as many
+#   rows as the table has) and given to the cells that can show a repeat.
+# * A table that asks for room for its marks is called twice. The first call
+#   is only measured, without a bound on its width, with functions that
+#   write plain cells (nothing in it reads where it is laid out) and header
+#   cells and heading lines that ask for the room of their marks. The second
+#   writes the table, with the real functions; its header cells and heading
+#   lines ask too when the measured table is no wider than the place the
+#   table is written in.
 #
 # A table asks only when it measures at least 0.01pt narrower than that
 # place: widths that add up to the place's width within rounding give the
@@ -255,39 +272,60 @@
 #
 # @param topic_cells Whether the table has topic columns shown as columns.
 # @param marked_lines Whether the table has a heading line with a mark.
+# @param asks Whether the table asks for room for its marks.
+# @param rows The number of rows of the table.
 # @returns A list of two character vectors of Typst source lines: `open`,
-#   which replaces `#table(`, and `close`, which follows the table's `)`.
+#   the line that opens the table, and `close`, which follows the table's
+#   `)`.
 # @keywords internal
-.typst_topic_claim <- function(topic_cells, marked_lines) {
+.typst_topic_table <- function(topic_cells, marked_lines, asks, rows) {
+  if (!topic_cells && !asks) {
+    return(list(open = "#table(", close = character(0)))
+  }
   parts <- rbind(
     data.frame(
-      name = "tabtibble-topic-first", asks = "tabtibble-topic-plain", real = "tabtibble-topic-first", cells = TRUE
+      name = "tabtibble-topic-first", measured = "tabtibble-topic-plain", written = "tabtibble-topic-first",
+      cells = TRUE, told = FALSE
     ),
     data.frame(
-      name = "tabtibble-topic-more", asks = "tabtibble-topic-plain", real = "tabtibble-topic-more", cells = TRUE
+      name = "tabtibble-topic-more", measured = "tabtibble-topic-plain", written = "tabtibble-topic-more.with(starts)",
+      cells = TRUE, told = TRUE
     ),
     data.frame(
-      name = "tabtibble-topic-head", asks = "tabtibble-topic-claim", real = "tabtibble-topic-head.with(claim: claim)",
-      cells = TRUE
+      name = "tabtibble-topic-head", measured = "tabtibble-topic-claim", written = "tabtibble-topic-head.with(claim: claim)",
+      cells = TRUE, told = FALSE
     ),
     data.frame(
-      name = "tabtibble-topic-line", asks = "tabtibble-topic-line-claim", real = "tabtibble-topic-line.with(claim: claim)",
-      cells = FALSE
+      name = "tabtibble-topic-line", measured = "tabtibble-topic-line-claim",
+      written = "tabtibble-topic-line.with(claim: claim)", cells = FALSE, told = FALSE
     )
   )
-  parts <- parts[(parts$cells & topic_cells) | (!parts$cells & marked_lines), ]
+  # A table that does not ask is a function only of the cells that are told
+  # which rows start a page.
+  parts <- parts[(asks | parts$told) & ((parts$cells & topic_cells) | (!parts$cells & marked_lines)), ]
+  call <- c(
+    if (asks) {
+      c(
+        "  let claim = measure(tabtibble-topic-table(",
+        paste0("    ", parts$measured, ","),
+        "  )).width + 0.01pt <= size.width"
+      )
+    },
+    if (topic_cells) sprintf("  let starts = tabtibble-topic-starts(%d)", rows),
+    "  tabtibble-topic-table(",
+    paste0("    ", parts$written, ","),
+    "  )"
+  )
+  around <- if (!asks) {
+    c("#context {", "}")
+  } else if (topic_cells) {
+    c("#layout(size => context {", "})")
+  } else {
+    c("#layout(size => {", "})")
+  }
   list(
     open = sprintf("#let tabtibble-topic-table(%s) = table(", paste(parts$name, collapse = ", ")),
-    close = c(
-      "#layout(size => {",
-      "  let claim = measure(tabtibble-topic-table(",
-      paste0("    ", parts$asks, ","),
-      "  )).width + 0.01pt <= size.width",
-      "  tabtibble-topic-table(",
-      paste0("    ", parts$real, ","),
-      "  )",
-      "})"
-    )
+    close = c(around[[1]], call, around[[2]])
   )
 }
 
@@ -296,10 +334,15 @@
 # @param values The row's escaped topic values, outer to inner.
 # @param starts Whether the row starts a group at each topic level (a row of
 #   `topic_group_changes()`).
+# @param row The number of the row in its table, which a cell that can show
+#   a repeat is written with.
 # @returns A character vector of Typst cells, one per topic column.
 # @keywords internal
-.typst_topic_column_cells <- function(values, starts) {
-  sprintf("tabtibble-topic-%s(%d)[%s]", ifelse(starts, "first", "more"), seq_along(values), values)
+.typst_topic_column_cells <- function(values, starts, row) {
+  level <- seq_along(values)
+  cells <- sprintf("tabtibble-topic-first(%d)[%s]", level, values)
+  cells[!starts] <- sprintf("tabtibble-topic-more(%d, %d)[%s]", row, level[!starts], values[!starts])
+  cells
 }
 
 # The values a topic column can show again with the mark: those of the
@@ -906,7 +949,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
   } else {
     list()
   }
-  # A table asks for room for its marks (see `.typst_topic_claim()`) when it
+  # A table asks for room for its marks (see `.typst_topic_table()`) when it
   # has a marked line or a value to mark, and when the width of each of its
   # columns is its content's or a length: a share of the table's width
   # ("40%", "2fr") is no width in the layout without bounds that the asking
@@ -929,8 +972,8 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
     # The number of each row's heading-line group.
     line_group <- cumsum(changes[, n_line])
   }
-  claim <- if (claims) .typst_topic_claim(topic_cells, marked_lines) else list(open = "#table(", close = character(0))
-  cat(claim$open, "\n", sep = "")
+  around <- .typst_topic_table(topic_cells, marked_lines, claims, n_row)
+  cat(around$open, "\n", sep = "")
   cat("  columns: ", columns, ",\n", sep = "")
   cat("  align: (", paste(align, collapse = ", "), ",),\n", sep = "")
   if (header_cols > 0) {
@@ -957,12 +1000,12 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
           sep = ""
         )
       }
-      cells <- c(.typst_topic_column_cells(values[lead], changes[i, lead]), cells)
+      cells <- c(.typst_topic_column_cells(values[lead], changes[i, lead], i), cells)
     }
     cat("  ", paste(cells, collapse = ", "), ",\n", sep = "")
   }
   cat("  table.hline(),\n")
-  cat(c(")", claim$close, "```"), sep = "\n")
+  cat(c(")", around$close, "```"), sep = "\n")
   invisible(NULL)
 }
 

@@ -23,12 +23,13 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "  ([P1],),",
       "  (),",
       ")",
-      "#let tabtibble-topic-at(level) = state(\"tabtibble-topic-at-\" + str(level), none)",
-      "#let tabtibble-topic-mark(level) = context tabtibble-topic-at(level).update(here().position())",
-      "#let tabtibble-topic-moved(level) = {",
-      "  let prev = tabtibble-topic-at(level).get()",
-      "  let pos = here().position()",
-      "  prev == none or prev.page != pos.page or pos.y < prev.y",
+      "#let tabtibble-topic-row = [#metadata(none)<tabtibble-topic-row>]",
+      "#let tabtibble-topic-starts(rows) = {",
+      "  let markers = query(selector(<tabtibble-topic-row>).after(here()))",
+      "  let places = markers.slice(0, calc.min(rows, markers.len())).map(marker => marker.location().position())",
+      "  range(places.len()).map(row => {",
+      "    row == 0 or places.at(row).page != places.at(row - 1).page or places.at(row).y < places.at(row - 1).y",
+      "  })",
       "}",
       "#let tabtibble-topic-fits(level, body) = place(top + left, layout(size => context {",
       "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
@@ -48,7 +49,7 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "      + \" more width, or put topic columns in the heading line (the table's tabtibble_topic_layout attribute).\")",
       "  }",
       "}))",
-      "#let tabtibble-topic-plain(level, body) = body",
+      "#let tabtibble-topic-plain(..cell) = cell.pos().last()",
       "#let tabtibble-topic-claim(level, body) = stack(body, context block(",
       "  width: measure(stack(..tabtibble-topic-repeats.at(level - 1).map(value => value + tabtibble-topic-continued))).width,",
       "  height: 0pt,",
@@ -68,19 +69,19 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
       "  set text(hyphenate: false)",
       "  tabtibble-topic-fits(level, body)",
-      "  tabtibble-topic-mark(level)",
+      "  if level == 1 { tabtibble-topic-row }",
       "  body",
       "})",
-      "#let tabtibble-topic-more(level, body) = block(breakable: false, {",
+      "#let tabtibble-topic-more(starts, row, level, body) = block(breakable: false, {",
       "  set text(hyphenate: false)",
-      "  context if tabtibble-topic-moved(level) {",
+      "  if starts.at(row - 1, default: false) {",
       "    place(top + left, pdf.artifact(layout(size => {",
       "      body",
       "      if tabtibble-topic-room(size.width, body, tabtibble-topic-continued) { tabtibble-topic-continued }",
       "    })))",
       "    tabtibble-topic-fits(level, body)",
       "  }",
-      "  tabtibble-topic-mark(level)",
+      "  if level == 1 { tabtibble-topic-row }",
       "  hide(body)",
       "})"
     )
@@ -134,27 +135,26 @@ test_that("the Typst functions of the heading line's mark are exactly these", {
   )
 })
 
-test_that("a table that asks for room for its marks is written as a function of its topic functions", {
-  # With topic columns and a heading line: measured with the functions
-  # that only ask for the room, and written with the real ones.
+test_that("a table is written as a function of the topic functions it has to be told something for", {
+  # Topic columns, a heading line, and asking for room: measured with the
+  # functions that only ask for the room, then told which rows start a page
+  # and written with the real ones.
   expect_identical(
-    .typst_topic_claim(topic_cells = TRUE, marked_lines = TRUE),
+    .typst_topic_table(topic_cells = TRUE, marked_lines = TRUE, asks = TRUE, rows = 12),
     list(
-      open = paste0(
-        "#let tabtibble-topic-table(tabtibble-topic-first, tabtibble-topic-more, tabtibble-topic-head, ",
-        "tabtibble-topic-line) = table("
-      ),
+      open = "#let tabtibble-topic-table(tabtibble-topic-first, tabtibble-topic-more, tabtibble-topic-head, tabtibble-topic-line) = table(",
       close = c(
-        "#layout(size => {",
+        "#layout(size => context {",
         "  let claim = measure(tabtibble-topic-table(",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-claim,",
         "    tabtibble-topic-line-claim,",
         "  )).width + 0.01pt <= size.width",
+        "  let starts = tabtibble-topic-starts(12)",
         "  tabtibble-topic-table(",
         "    tabtibble-topic-first,",
-        "    tabtibble-topic-more,",
+        "    tabtibble-topic-more.with(starts),",
         "    tabtibble-topic-head.with(claim: claim),",
         "    tabtibble-topic-line.with(claim: claim),",
         "  )",
@@ -164,27 +164,30 @@ test_that("a table that asks for room for its marks is written as a function of 
   )
   # Only the functions the table has are its parameters.
   expect_identical(
-    .typst_topic_claim(topic_cells = TRUE, marked_lines = FALSE),
+    .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = TRUE, rows = 3),
     list(
       open = "#let tabtibble-topic-table(tabtibble-topic-first, tabtibble-topic-more, tabtibble-topic-head) = table(",
       close = c(
-        "#layout(size => {",
+        "#layout(size => context {",
         "  let claim = measure(tabtibble-topic-table(",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-claim,",
         "  )).width + 0.01pt <= size.width",
+        "  let starts = tabtibble-topic-starts(3)",
         "  tabtibble-topic-table(",
         "    tabtibble-topic-first,",
-        "    tabtibble-topic-more,",
+        "    tabtibble-topic-more.with(starts),",
         "    tabtibble-topic-head.with(claim: claim),",
         "  )",
         "})"
       )
     )
   )
+  # A heading line alone has no rows to be told about: nothing reads where
+  # anything is.
   expect_identical(
-    .typst_topic_claim(topic_cells = FALSE, marked_lines = TRUE),
+    .typst_topic_table(topic_cells = FALSE, marked_lines = TRUE, asks = TRUE, rows = 3),
     list(
       open = "#let tabtibble-topic-table(tabtibble-topic-line) = table(",
       close = c(
@@ -199,6 +202,33 @@ test_that("a table that asks for room for its marks is written as a function of 
       )
     )
   )
+  # Not asking: a function only of the cells that are told which rows start
+  # a page, with a marked heading line or without.
+  expect_identical(
+    .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 7),
+    list(
+      open = "#let tabtibble-topic-table(tabtibble-topic-more) = table(",
+      close = c(
+        "#context {",
+        "  let starts = tabtibble-topic-starts(7)",
+        "  tabtibble-topic-table(",
+        "    tabtibble-topic-more.with(starts),",
+        "  )",
+        "}"
+      )
+    )
+  )
+  expect_identical(
+    .typst_topic_table(topic_cells = TRUE, marked_lines = TRUE, asks = FALSE, rows = 7),
+    .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 7)
+  )
+  # Nothing to be told: a plain table.
+  for (marked_lines in c(TRUE, FALSE)) {
+    expect_identical(
+      .typst_topic_table(topic_cells = FALSE, marked_lines = marked_lines, asks = FALSE, rows = 7),
+      list(open = "#table(", close = character(0))
+    )
+  }
 })
 
 test_that(".typst_topic_words lists each word once, splitting where Typst can break a line", {
@@ -270,7 +300,7 @@ test_that("render_typst_table writes the minus of a numeric column, a topic colu
     table_source(out)[5:6],
     c(
       "  tabtibble-topic-first(1)[\\u{2212}1.5], [\\-1.5], [\\u{2212}2],",
-      "  tabtibble-topic-more(1)[\\u{2212}1.5], [a\\-b], [3],"
+      "  tabtibble-topic-more(2, 1)[\\u{2212}1.5], [a\\-b], [3],"
     )
   )
   # The word the column must be wide enough for is the number as shown.
@@ -298,17 +328,18 @@ test_that("render_typst_table keeps topic columns as columns whose cells repeat 
   defs <- .typst_topic_column_defs(
     "(continued)", c("subject", "analyte"), c("([S1], [S2],)", "([X], [Y],)"), c("([S1],)", "([X],)")
   )
-  claim <- .typst_topic_claim(topic_cells = TRUE, marked_lines = FALSE)
+  around <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = TRUE, rows = 5)
   expect_identical(out[1], "```{=typst}")
   expect_identical(out[1 + seq_along(defs)], defs)
   # A cell is "first" on the row that starts its group and "more" on every
-  # other row: subject S1 has four rows and S2 one; analyte X of S1 has
-  # three, then Y and X one each. The table has a mark and cells that can
-  # be repeated, so it is written to ask for room for the marks.
+  # other row, where it is written with the number of its row: subject S1
+  # has four rows and S2 one; analyte X of S1 has three, then Y and X one
+  # each. The table has a mark and cells that can be repeated, so it is
+  # written to ask for room for the marks.
   expect_identical(
     out[-seq_len(1 + length(defs))],
     c(
-      claim$open,
+      around$open,
       "  columns: 4,",
       "  align: (left, left, right, right,),",
       paste0(
@@ -316,13 +347,13 @@ test_that("render_typst_table keeps topic columns as columns whose cells repeat 
         "[*time*], [*value*], table.hline(),),"
       ),
       "  tabtibble-topic-first(1)[S1], tabtibble-topic-first(2)[X], [0], [1.5],",
-      "  tabtibble-topic-more(1)[S1], tabtibble-topic-more(2)[X], [1], [2.5],",
-      "  tabtibble-topic-more(1)[S1], tabtibble-topic-more(2)[X], [2], [3.5],",
-      "  tabtibble-topic-more(1)[S1], tabtibble-topic-first(2)[Y], [0], [4.5],",
+      "  tabtibble-topic-more(2, 1)[S1], tabtibble-topic-more(2, 2)[X], [1], [2.5],",
+      "  tabtibble-topic-more(3, 1)[S1], tabtibble-topic-more(3, 2)[X], [2], [3.5],",
+      "  tabtibble-topic-more(4, 1)[S1], tabtibble-topic-first(2)[Y], [0], [4.5],",
       "  tabtibble-topic-first(1)[S2], tabtibble-topic-first(2)[X], [0], [5.5],",
       "  table.hline(),",
       ")",
-      claim$close,
+      around$close,
       "```"
     )
   )
@@ -334,21 +365,24 @@ test_that("render_typst_table keeps topic columns as columns whose cells repeat 
 })
 
 test_that("render_typst_table writes the column topic layout for one row, no rows, a missing value, and only topic columns", {
-  # One row: no cell can be repeated, so the table asks for no room.
+  # One row: no cell can be repeated, so the table asks for no room. Like
+  # every table with topic columns, it is written to be told its rows.
   one <- capture.output(render_typst_table(data.frame(subject = "S1", value = 1), topic_cols = "subject"))
   defs_one <- .typst_topic_column_defs("(continued)", "subject", "([S1],)", "()")
+  told_one <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 1)
   expect_identical(
     one,
     c(
       "```{=typst}",
       defs_one,
-      "#table(",
+      told_one$open,
       "  columns: 2,",
       "  align: (left, right,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], [*value*], table.hline(),),",
       "  tabtibble-topic-first(1)[S1], [1],",
       "  table.hline(),",
       ")",
+      told_one$close,
       "```"
     )
   )
@@ -375,24 +409,29 @@ test_that("render_typst_table writes the column topic layout for one row, no row
   expect_identical(missing_value[11:13], c("#let tabtibble-topic-repeats = (", "  (),", ")"))
   expect_identical(
     table_source(missing_value)[c(1, 5:6)],
-    c("#table(", "  tabtibble-topic-first(1)[], [1],", "  tabtibble-topic-more(1)[], [2],")
+    c(
+      "#let tabtibble-topic-table(tabtibble-topic-more) = table(",
+      "  tabtibble-topic-first(1)[], [1],",
+      "  tabtibble-topic-more(2, 1)[], [2],"
+    )
   )
+  expect_false(any(grepl("#layout", missing_value, fixed = TRUE)))
   only_topics <- capture.output(
     render_typst_table(data.frame(part = c("A", "A"), subject = c("S1", "S2")), topic_cols = c("part", "subject"))
   )
-  claim <- .typst_topic_claim(topic_cells = TRUE, marked_lines = FALSE)
+  around <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = TRUE, rows = 2)
   expect_identical(
     table_source(only_topics),
     c(
-      claim$open,
+      around$open,
       "  columns: 2,",
       "  align: (left, left,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*part*], tabtibble-topic-head(2)[*subject*], table.hline(),),",
       "  tabtibble-topic-first(1)[A], tabtibble-topic-first(2)[S1],",
-      "  tabtibble-topic-more(1)[A], tabtibble-topic-first(2)[S2],",
+      "  tabtibble-topic-more(2, 1)[A], tabtibble-topic-first(2)[S2],",
       "  table.hline(),",
       ")",
-      claim$close,
+      around$close,
       "```"
     )
   )
@@ -436,43 +475,49 @@ test_that("render_typst_table marks a repeated value in a topic column: by defau
     "  align: (left, right,),",
     "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], [*value*], table.hline(),),",
     "  tabtibble-topic-first(1)[S1], [1],",
-    "  tabtibble-topic-more(1)[S1], [2],",
+    "  tabtibble-topic-more(2, 1)[S1], [2],",
     "  tabtibble-topic-first(1)[S2], [3],",
     "  table.hline(),",
     ")"
   )
-  claim <- .typst_topic_claim(topic_cells = TRUE, marked_lines = FALSE)
-  expect_identical(table_source(default), c(claim$open, rows, claim$close, "```"))
+  around <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = TRUE, rows = 3)
+  expect_identical(table_source(default), c(around$open, rows, around$close, "```"))
   # Another mark changes its definition, and nothing else.
   attr(d, "tabtibble_topic_continued") <- "(more to come)"
   custom <- capture.output(render_typst_table(d, topic_cols = "subject"))
   expect_identical(custom[2], "#let tabtibble-topic-continued = [ (more to come)]")
   expect_identical(custom[-2], default[-2])
-  # No mark: a repeated value is the value alone, and the table is a plain
-  # table, which has no room to ask for.
+  # No mark: a repeated value is the value alone, and the table has no room
+  # to ask for: it is only told which of its rows start a page.
   attr(d, "tabtibble_topic_continued") <- ""
+  told <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 3)
   expect_identical(
     capture.output(render_typst_table(d, topic_cols = "subject")),
-    c("```{=typst}", .typst_topic_column_defs("", "subject", "([S1], [S2],)", "()"), "#table(", rows, "```")
+    c(
+      "```{=typst}", .typst_topic_column_defs("", "subject", "([S1], [S2],)", "()"),
+      told$open, rows, told$close, "```"
+    )
   )
 })
 
 test_that("render_typst_table asks for room for the marks only where every column's width is its content's or a length", {
   d <- data.frame(subject = c("S1", "S1", "S2"), time = c("a", "b", "c"), value = 1:3)
-  asking <- .typst_topic_claim(topic_cells = TRUE, marked_lines = FALSE)$open
+  asking <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = TRUE, rows = 3)
+  told <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 3)
   for (widths in list(NULL, c("auto", "3cm"), c(time = "2.5em", value = ".5in"), c("12pt", "30mm"))) {
     attr(d, "tabtibble_widths") <- widths
     out <- capture.output(render_typst_table(d, topic_cols = "subject"))
-    expect_identical(sum(out == asking), 1L)
+    expect_identical(sum(out == asking$open), 1L)
+    expect_identical(utils::tail(out, length(asking$close) + 1L), c(asking$close, "```"))
     expect_identical(out[12], "  ([S1],),")
   }
-  # A share of the table's width has no width to measure: a plain table,
-  # and no value to be wide enough for.
+  # A share of the table's width has no width to measure: the table is only
+  # told its rows, and has no value to be wide enough for.
   for (widths in list(c("1fr", "auto"), c("auto", "40%"), c(time = "2cm", value = "2.5fr"))) {
     attr(d, "tabtibble_widths") <- widths
     out <- capture.output(render_typst_table(d, topic_cols = "subject"))
-    expect_identical(sum(out == asking), 0L)
-    expect_identical(sum(out == "#table("), 1L)
+    expect_identical(sum(out == told$open), 1L)
+    expect_identical(utils::tail(out, length(told$close) + 1L), c(told$close, "```"))
     expect_identical(out[12], "  (),")
     expect_false(any(grepl("#layout", out, fixed = TRUE)))
   }
@@ -493,7 +538,7 @@ test_that("render_typst_table marks a repeated heading line: by default, with an
   d <- data.frame(Part = c("P1", "P1", "P2"), value = 1:3)
   attr(d, "tabtibble_topic_layout") <- "header"
   default <- capture.output(render_typst_table(d, topic_cols = "Part"))
-  claim <- .typst_topic_claim(topic_cells = FALSE, marked_lines = TRUE)
+  claim <- .typst_topic_table(topic_cells = FALSE, marked_lines = TRUE, asks = TRUE, rows = 3)
   expect_identical(
     default,
     c(
@@ -555,7 +600,7 @@ test_that("render_typst_table marks the repeated heading line and the repeated c
   expect_identical(default[1 + seq_along(defs)], defs)
   expect_identical(sum(grepl("#let tabtibble-topic-continued", default, fixed = TRUE)), 1L)
   # The table is a function of the functions of both.
-  claim <- .typst_topic_claim(topic_cells = TRUE, marked_lines = TRUE)
+  claim <- .typst_topic_table(topic_cells = TRUE, marked_lines = TRUE, asks = TRUE, rows = 3)
   expect_identical(
     table_source(default),
     c(
@@ -565,7 +610,7 @@ test_that("render_typst_table marks the repeated heading line and the repeated c
       "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
       "  table.header(level: 2, table.cell(colspan: 2, align: left, tabtibble-topic-line(1)[*P1*])),",
       "  tabtibble-topic-first(1)[S1], [1],",
-      "  tabtibble-topic-more(1)[S1], [2],",
+      "  tabtibble-topic-more(2, 1)[S1], [2],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left, tabtibble-topic-line(2)[*P2*])),",
       "  tabtibble-topic-first(1)[S1], [3],",
       "  table.hline(),",
@@ -680,10 +725,11 @@ test_that("a heading line needs a column under it", {
   # A topic column shown as a column is one.
   attr(d, "tabtibble_topic_layout") <- c("header", "column")
   attr(d, "tabtibble_topic_continued") <- ""
+  told <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 1)
   expect_identical(
     table_source(capture.output(render_typst_table(d, topic_cols = c("part", "subject")))),
     c(
-      "#table(",
+      told$open,
       "  columns: 1,",
       "  align: (left,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], table.hline(),),",
@@ -691,6 +737,7 @@ test_that("a heading line needs a column under it", {
       "  tabtibble-topic-first(1)[S1],",
       "  table.hline(),",
       ")",
+      told$close,
       "```"
     )
   )
@@ -711,21 +758,23 @@ test_that("render_typst_table puts one topic column in the heading line over one
   expect_identical(out[1 + seq_along(defs)], defs)
   # Subject S2 starts a group again under the heading line of P2, although
   # its value is that of the row above.
+  told <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 4)
   expect_identical(
     table_source(out),
     c(
-      "#table(",
+      told$open,
       "  columns: 2,",
       "  align: (left, right,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1*]),",
       "  tabtibble-topic-first(1)[S1], [1],",
-      "  tabtibble-topic-more(1)[S1], [2],",
+      "  tabtibble-topic-more(2, 1)[S1], [2],",
       "  tabtibble-topic-first(1)[S2], [3],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P2*]),",
       "  tabtibble-topic-first(1)[S2], [4],",
       "  table.hline(),",
       ")",
+      told$close,
       "```"
     )
   )
@@ -752,10 +801,11 @@ test_that("render_typst_table puts one topic column in the heading line over two
   expect_identical(out[1 + seq_along(defs)], defs)
   # The widths and the row-header rule count from after the two topic
   # columns that are columns; the heading line spans all four columns.
+  told <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 4)
   expect_identical(
     table_source(out),
     c(
-      "#table(",
+      told$open,
       "  columns: (auto, auto, 3cm, auto,),",
       "  align: (left, left, left, right,),",
       "  table.vline(x: 3),",
@@ -765,12 +815,13 @@ test_that("render_typst_table puts one topic column in the heading line over two
       ),
       "  table.header(level: 2, table.cell(colspan: 4, align: left)[*P1*]),",
       "  tabtibble-topic-first(1)[10 mg], tabtibble-topic-first(2)[S1], [cmax], [1],",
-      "  tabtibble-topic-more(1)[10 mg], tabtibble-topic-more(2)[S1], [tmax], [2],",
+      "  tabtibble-topic-more(2, 1)[10 mg], tabtibble-topic-more(2, 2)[S1], [tmax], [2],",
       "  tabtibble-topic-first(1)[20 mg], tabtibble-topic-first(2)[S1], [cmax], [3],",
       "  table.header(level: 2, table.cell(colspan: 4, align: left)[*P2*]),",
       "  tabtibble-topic-first(1)[10 mg], tabtibble-topic-first(2)[S1], [cmax], [4],",
       "  table.hline(),",
       ")",
+      told$close,
       "```"
     )
   )
@@ -791,22 +842,24 @@ test_that("render_typst_table puts two topic columns in the heading line over on
   expect_identical(out[1 + seq_along(defs)], defs)
   # A new line where the treatment changes within a part, and where the
   # part changes with the same treatment.
+  told <- .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 4)
   expect_identical(
     table_source(out),
     c(
-      "#table(",
+      told$open,
       "  columns: 2,",
       "  align: (left, right,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1, Treatment: 10 mg*]),",
       "  tabtibble-topic-first(1)[S1], [1],",
-      "  tabtibble-topic-more(1)[S1], [2],",
+      "  tabtibble-topic-more(2, 1)[S1], [2],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1, Treatment: 20 mg*]),",
       "  tabtibble-topic-first(1)[S1], [3],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P2, Treatment: 10 mg*]),",
       "  tabtibble-topic-first(1)[], [4],",
       "  table.hline(),",
       ")",
+      told$close,
       "```"
     )
   )
@@ -1081,7 +1134,7 @@ test_that("render_typst_table sets column widths from tabtibble_widths, named or
   d_topic <- data.frame(subject = "S1", Option = "a", Description = "b")
   attr(d_topic, "tabtibble_widths") <- c("3cm", "2.5fr")
   out_topic <- capture.output(render_typst_table(d_topic, topic_cols = "subject"))
-  expect_identical(out_topic[which(out_topic == "#table(") + 1], "  columns: (auto, 3cm, 2.5fr,),")
+  expect_identical(table_source(out_topic)[2], "  columns: (auto, 3cm, 2.5fr,),")
   attr(d_topic, "tabtibble_topic_layout") <- "header"
   attr(d_topic, "tabtibble_topic_continued") <- ""
   expect_identical(capture.output(render_typst_table(d_topic, topic_cols = "subject"))[3], "  columns: (3cm, 2.5fr,),")
@@ -1100,7 +1153,7 @@ test_that("render_typst_table counts the row-header rule and the alignment after
   attr(d, "tabtibble_align") <- c(Parameter = "center", Value = "right")
   out <- capture.output(render_typst_table(d, topic_cols = c("part", "subject")))
   expect_identical(
-    out[which(out == "#table(") + 1:4],
+    table_source(out)[2:5],
     c(
       "  columns: 4,",
       "  align: (left, left, center, right,),",
@@ -1179,7 +1232,7 @@ test_that("render_typst_table escapes column names in the column header and in t
   d <- data.frame(`Sub_ject` = "S1", `AUC*` = 1, `Cmax#1` = 2, check.names = FALSE)
   out_column <- capture.output(render_typst_table(d, topic_cols = "Sub_ject"))
   expect_identical(
-    out_column[which(out_column == "#table(") + 3],
+    table_source(out_column)[4],
     "  table.header(repeat: true, tabtibble-topic-head(1)[*Sub\\_ject*], [*AUC\\**], [*Cmax\\#1*], table.hline(),),"
   )
   # The name and the caption in the error messages are Typst strings,
