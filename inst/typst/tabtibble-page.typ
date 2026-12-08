@@ -297,6 +297,22 @@
       or (line-words.len() > 0 and measure(stack(..line-words)).width > table-width + 0.01pt)
   )
 }
+// What the tables of a wrapper take together on a page of an area: each
+// table's height in its first form at the area's width, as the decision
+// measures it, and what the wrapper writes around the tables (their
+// captions, the text after each, the space between them), measured with
+// every table left out. Where the tables fall on a page does not enter.
+#let tabtibble-page-together(members, area, body) = {
+  let tables = members.map(m => {
+    let p = tabtibble-page-prep(m, m.first)
+    tabtibble-page-try(m, p, m.first, area, height: true).height
+  }).sum(default: 0pt)
+  let around = measure(width: area.width, {
+    show <tabtibble-page-slot>: it => none
+    body
+  }).height
+  tables + around
+}
 // The decision for the tables of one wrapper, once for all of them, from
 // the page's settings and from measurement alone. `home` is the page as it
 // is set where the wrapper is, `other` the page turned; a table goes on the
@@ -306,21 +322,25 @@
 // "auto": 1. every member on the home page in its first form, fitting, and
 // no more than `limit` times as tall as on the other page (a member that
 // does not wrap passes, and so does every member where the page cannot be
-// turned); 2. the other page, first form, fitting; 3. the home page, the
+// turned); where all fit but some member is taller than that, they still
+// stay when together, with what the wrapper writes around them, they are
+// no taller than the home page's text (`one-page`: a short table is not
+// turned for wrapping, as turning puts it on pages of its own; measured
+// only then); 2. the other page, first form, fitting; 3. the home page, the
 // first later form every member fits; 4. the same on the other page; 5. the
 // last resort: the wider page, every member in its last form, written so
 // that nothing refuses it, what overruns overrunning.
 // "portrait" or "landscape": the page of that orientation where it can be
 // had (otherwise the home page), the first form every member fits there, or
 // the last resort on that page.
-#let tabtibble-page-decide(members, asked: "auto", limit: auto) = {
+#let tabtibble-page-decide(members, asked: "auto", limit: auto, body: []) = {
   let home = tabtibble-page-area(false)
   let other = tabtibble-page-area(true)
   let forms(k) = members.map(m => calc.min(m.first + k, m.last))
   let steps = calc.max(0, ..members.map(m => m.last - m.first))
   let all-fit(k, area) = members.zip(forms(k)).all(((m, form)) => tabtibble-page-fits(m, form, area))
   let result(step, flip, k, lenient: false) = (
-    step: step, flip: flip, forms: if lenient { members.map(m => m.last) } else { forms(k) }, lenient: lenient,
+    step: step, flip: flip, forms: if lenient { members.map(m => m.last) } else { forms(k) }, lenient: lenient, one-page: false,
   )
   let sized = home.width != none and home.height != none
   let can-flip = sized and other.width > home.width + 0.01pt
@@ -336,17 +356,21 @@
     return (..result(5, flip, 0, lenient: true), limit: none)
   }
   let limit = if limit == auto { if can-flip { home.height / other.height } else { 1 } } else { limit }
-  let first = true
+  let fit = true
+  let over = false
   for m in members {
     let p = tabtibble-page-prep(m, m.first)
     let here = tabtibble-page-try(m, p, m.first, home)
-    if not here.fits { first = false; break }
-    if can-flip and here.wraps {
+    if not here.fits { fit = false; break }
+    if not over and can-flip and here.wraps {
       let there = tabtibble-page-try(m, p, m.first, other, height: true)
-      if here.height > limit * there.height + 0.01pt { first = false; break }
+      if here.height > limit * there.height + 0.01pt { over = true }
     }
   }
-  if first { return (..result(1, false, 0), limit: limit) }
+  if fit and not over { return (..result(1, false, 0), limit: limit) }
+  if fit and tabtibble-page-together(members, home, body) <= home.height + 0.01pt {
+    return (..result(1, false, 0), limit: limit, one-page: true)
+  }
   if can-flip and all-fit(0, other) { return (..result(2, true, 0), limit: limit) }
   for k in range(1, steps + 1) {
     if all-fit(k, home) { return (..result(3, false, k), limit: limit) }
@@ -359,9 +383,11 @@
   (..result(5, can-flip, 0, lenient: true), limit: limit)
 }
 // What a wrapper decided, in one element of metadata that shows nothing
-// (`<tabtibble-page>`): the layout asked for, the step taken, the
-// orientation of the pages the tables are on (`none` on a page of automatic
-// size), and for each table its caption, its form and whether it overruns
+// (`<tabtibble-page>`): the layout asked for, the step taken, whether step 1
+// was taken although a table was over the wrap limit because the tables
+// fit one page (`one-page`), the orientation of the pages the tables are on
+// ("auto" on a page of automatic size), and for each table its caption, its
+// form and whether it overruns
 // (which only the last resort allows; `none` where the table cannot be read
 // cell by cell).
 #let tabtibble-page-record(members, decision, asked) = {
@@ -369,6 +395,7 @@
   (
     asked: asked,
     step: decision.step,
+    one-page: decision.one-page,
     orientation: if area.width == none or area.height == none { "auto" } else if area.landscape { "landscape" } else { "portrait" },
     tables: members.zip(decision.forms).map(((m, form)) => {
       let cells = tabtibble-page-cells((m.whole)(form))
@@ -383,7 +410,7 @@
   )
 }
 #let tabtibble-page(members, asked: "auto", limit: auto, body) = context {
-  let decision = tabtibble-page-decide(members, asked: asked, limit: limit)
+  let decision = tabtibble-page-decide(members, asked: asked, limit: limit, body: body)
   [#metadata(tabtibble-page-record(members, decision, asked))<tabtibble-page>]
   show <tabtibble-page-slot>: it => (members.at(it.value).write)((
     form: decision.forms.at(it.value), lenient: decision.lenient,

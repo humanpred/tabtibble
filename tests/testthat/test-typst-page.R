@@ -722,3 +722,107 @@ test_that("an orientation asked for on a page of automatic size leaves the page 
     expect_false(any(res$landscape[-1] != res$landscape[[1]]))
   }
 })
+
+# A short table with one long cell that wraps beside a wide unbreakable one:
+# on a portrait US letter page with margins of an inch the note has about
+# half the width it has on a landscape one, so the table alone is well over
+# the default wrap limit.
+long_note_table <- function(rows = 2, words = 60, tag = "n") {
+  lorem <- strsplit("lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor", " ")[[1]]
+  data.frame(
+    Parameter = sprintf("P%02d", seq_len(rows)), Arm = "Referencecapsulefastedperiodtwo", Value = round(seq_len(rows) * 1.5, 1),
+    Note = paste(rep(lorem, length.out = words), collapse = " "),
+    id = sprintf("%s%03d", tag, seq_len(rows))
+  )
+}
+
+# What the tables of a wrapper take together on the home page, as the
+# decision measures it: the tables and what the wrapper writes around them.
+together_height <- function(tables, page) {
+  doc <- typst_page_document(tables, page = page, between = "#block[A footnote.]")
+  open <- which(startsWith(doc, "#tabtibble-page("))
+  close <- max(which(doc == "]"))
+  members <- sub(", asked.*$", "", sub("#tabtibble-page(", "", doc[open], fixed = TRUE))
+  compiled <- compile_typst(c(
+    doc[seq_len(open - 1)], "#let body = [", doc[(open + 1):close],
+    sprintf("#context [TOGETHER=#str(calc.round(tabtibble-page-together(%s, tabtibble-page-area(false), body).pt(), digits: 3))]", members)
+  ))
+  expect_silent_typst_compile(compiled)
+  words <- unlist(lapply(compiled$pages, function(p) p$text))
+  as.numeric(sub("^TOGETHER=", "", grep("^TOGETHER=", words, value = TRUE)))
+}
+
+test_that("tables no taller than one page together stay on the home page, whatever the wrap limit says", {
+  skip_typst_compile_tests()
+  d <- long_note_table()
+  m <- measured(list(d), list(character(0)))
+  ratio <- m$height[m$side == "home"] / m$height[m$side == "other"]
+  expect_gt(ratio, 1.5)
+  res <- compile_typst_pages(typst_page_document(list(d), page = page_letter, between = "#block[A footnote.]"))
+  expect_identical(res$decisions[c("step", "orientation", "one_page")], data.frame(step = 1L, orientation = "portrait", one_page = TRUE), ignore_attr = TRUE)
+  # Written as the table on the home page, word for word.
+  alone <- compile_typst(c(
+    page_letter, "#set text(size: 10pt)", "#show figure: set block(breakable: true)", "Text before the tables.", "",
+    "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [Table 1], [", typst_table_source(d), "])",
+    "#block[A footnote.]", "Text after the tables."
+  ))
+  expect_silent_typst_compile(alone)
+  expect_identical(word_places(res$pages), word_places(alone$pages))
+  expect_false(any(res$landscape))
+  # An explicit limit does not turn it either.
+  res <- compile_typst_pages(typst_page_document(list(d), page = page_letter, limit = 1.01))
+  expect_identical(res$decisions[c("step", "one_page")], data.frame(step = 1L, one_page = TRUE), ignore_attr = TRUE)
+  # The same rows repeated until the table is longer than a page: the wrap
+  # limit applies and the table is turned, as before.
+  long <- long_note_table(rows = 14)
+  res <- compile_typst_pages(typst_page_document(list(long), page = page_letter))
+  expect_identical(res$decisions[c("step", "orientation", "one_page")], data.frame(step = 2L, orientation = "landscape", one_page = FALSE), ignore_attr = TRUE)
+  expect_true(all(table_landscape(res, long$id)))
+})
+
+test_that("the one-page rule compares the tables and what is written around them with the page's whole text height", {
+  skip_typst_compile_tests()
+  # The page's height is set from what the tables take together, measured,
+  # a little more and a little less: the boundary does not rest on a font.
+  d <- long_note_table(rows = 4)
+  margin_y <- 72
+  probe_page <- sprintf("#set page(width: 8.5in, height: 11in, margin: (x: 1in, y: %spt))", margin_y)
+  together <- together_height(list(d), probe_page)
+  expect_gt(together, 470)
+  for (delta in c(5, -5)) {
+    page <- sprintf("#set page(width: 8.5in, height: %spt, margin: (x: 1in, y: %spt))", together + 2 * margin_y + delta, margin_y)
+    # A fixed limit, so the page's height does not move it.
+    res <- compile_typst_pages(typst_page_document(list(d), page = page, limit = 1.2, between = "#block[A footnote.]"))
+    if (delta > 0) {
+      expect_identical(res$decisions[c("step", "one_page")], data.frame(step = 1L, one_page = TRUE), ignore_attr = TRUE)
+    } else {
+      expect_identical(res$decisions[c("step", "one_page")], data.frame(step = 2L, one_page = FALSE), ignore_attr = TRUE)
+    }
+  }
+})
+
+test_that("the one-page rule counts the tables of a wrapper together", {
+  skip_typst_compile_tests()
+  # Two tables, each under a page: together over a page, the wrap limit
+  # applies; together under, they stay.
+  big <- list(long_note_table(rows = 3, tag = "a"), long_note_table(rows = 3, tag = "b"))
+  small <- list(long_note_table(rows = 1, tag = "a"), long_note_table(rows = 1, tag = "b"))
+  for (one in big) expect_lt(together_height(list(one), page_letter), 648)
+  expect_gt(together_height(big, page_letter), 648)
+  res <- compile_typst_pages(typst_page_document(big, page = page_letter))
+  expect_identical(res$decisions$step, c(2L, 2L))
+  res <- compile_typst_pages(typst_page_document(small, page = page_letter))
+  expect_identical(res$decisions$step, c(1L, 1L))
+  expect_identical(res$decisions$one_page, c(TRUE, TRUE))
+})
+
+test_that("the one-page rule does not keep a table that does not fit the page's width, nor change a landscape page", {
+  skip_typst_compile_tests()
+  short_numbers <- page_fixture("numbers")$d[1:3, ]
+  res <- compile_typst_pages(typst_page_document(list(short_numbers), page = page_letter))
+  expect_identical(res$decisions[c("step", "orientation", "one_page")], data.frame(step = 2L, orientation = "landscape", one_page = FALSE), ignore_attr = TRUE)
+  # On a page that is already landscape nothing is turned, and the rule is
+  # not what keeps the table.
+  res <- compile_typst_pages(typst_page_document(list(long_note_table()), page = c(page_letter, "#set page(flipped: true)")))
+  expect_identical(res$decisions[c("step", "orientation", "one_page")], data.frame(step = 1L, orientation = "landscape", one_page = FALSE), ignore_attr = TRUE)
+})

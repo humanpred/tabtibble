@@ -259,7 +259,10 @@ With `"auto"`, the tables stay on the document's own page with every topic
 column a column when they fit there and are no more than
 `tabtibble_page_limit` times as tall as on the page turned (by default the
 ratio of the two pages' text heights, so they stay unless the turned page
-would need fewer pages). Otherwise they go on the turned page as they are;
+would need fewer pages). Tables that together, with their captions and
+footnotes, are no taller than one page stay whatever the limit says: a
+turned page starts and ends its tables on pages of their own, which a short
+table does not need. Otherwise they go on the turned page as they are;
 otherwise topic columns move to the heading line on the document's page,
 then on the turned one; and as a last resort the tables go on the turned
 page with every topic column in the heading line, where what is too wide

@@ -42,7 +42,7 @@ typst_pages_page <- c(
   "#context for (index, record) in query(<tabtibble-page>).enumerate(start: 1) {",
   "  for (k, t) in record.value.tables.enumerate(start: 1) {",
   "    [#(\"W\" + str(index) + \"-\" + str(k) + \"=\" + record.value.asked + \"/\" + str(record.value.step) + \"/\"",
-  "      + record.value.orientation + \"/\" + str(t.form) + \"/\" + repr(t.overruns))]",
+  "      + record.value.orientation + \"/\" + str(t.form) + \"/\" + repr(t.overruns) + \"/\" + repr(record.value.one-page))]",
   "    linebreak()",
   "  }",
   "}"
@@ -53,14 +53,15 @@ typst_pages_page <- c(
 #
 # @returns A list of `pages` (`pdftools::pdf_data()` of the document's own
 #   pages) and `decisions`: a data.frame with a row for each table of each
-#   wrapper: `wrapper`, `table`, `asked`, `step`, `orientation`, `form` and
-#   `overruns` ("true", "false" or "none").
+#   wrapper: `wrapper`, `table`, `asked`, `step`, `orientation`, `form`,
+#   `overruns` ("true", "false" or "none") and `one_page` (whether step 1
+#   was taken because the tables fit one page).
 compile_typst_pages <- function(lines) {
   compiled <- compile_typst(c(lines, typst_pages_page))
   expect_silent_typst_compile(compiled)
   n_pages <- length(compiled$pages)
   said <- compiled$pages[[n_pages]]$text
-  pattern <- "^W([0-9]+)-([0-9]+)=([a-z]+)/([0-9])/([a-z]+)/([0-9]+)/([a-z]+)$"
+  pattern <- "^W([0-9]+)-([0-9]+)=([a-z]+)/([0-9])/([a-z]+)/([0-9]+)/([a-z]+)/([a-z]+)$"
   expect_true(all(grepl(pattern, said)))
   list(
     pages = compiled$pages[-n_pages],
@@ -72,7 +73,8 @@ compile_typst_pages <- function(lines) {
       step = as.integer(sub(pattern, "\\4", said)),
       orientation = sub(pattern, "\\5", said),
       form = as.integer(sub(pattern, "\\6", said)),
-      overruns = sub(pattern, "\\7", said)
+      overruns = sub(pattern, "\\7", said),
+      one_page = sub(pattern, "\\8", said) == "true"
     )
   )
 }

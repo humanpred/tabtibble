@@ -559,7 +559,7 @@ test_that("printed tab_tibbles with \"tabtibble_page\" are each on the page deci
   # What each wrapper decided, as it says it (the last page also has its
   # page number).
   said <- grep("^W", pages[[n]]$text, value = TRUE)
-  expect_identical(said, c("W1-1=auto/2/landscape/0/false", "W1-2=auto/2/landscape/0/false", "W2-1=auto/1/portrait/0/false"))
+  expect_identical(said, c("W1-1=auto/2/landscape/0/false/false", "W1-2=auto/2/landscape/0/false/false", "W2-1=auto/1/portrait/0/false/false"))
   rendered$pages <- pages[-n]
   rendered$landscape <- rendered$landscape[-n]
   expect_true(all(table_landscape(rendered, c(sprintf("w1%02d", 1:12), sprintf("w2%02d", 1:12), "Footnoteone", "Footnotetwo"))))

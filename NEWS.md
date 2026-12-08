@@ -34,6 +34,13 @@
     are landscape pages in the PDF; a word in a cell is taken whole, also
     where the document hyphenates, so a table can be turned that Typst
     could have kept by hyphenating.
+  * Tables that together, with their captions and `tab_suffix` text, are
+    no taller than one page of the document's own orientation are never
+    turned for wrapping: the wrap limit applies only to tables longer than
+    a page, an explicit `tabtibble_page_limit` included (ask for
+    `"landscape"` to turn a short table). A table that does not fit the
+    page's width is still turned. The record says when this rule kept the
+    tables (`one-page`).
   * A page of automatic width or height is never turned; on it the steps
     that can still be decided are taken on the document's page.
   * The heights and widths decided from are the table's own, measured as
