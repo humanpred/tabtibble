@@ -33,11 +33,10 @@
 # @keywords internal
 .typst_page_member <- function(parts, name, label = NULL) {
   m <- parts$member
-  string_or_none <- function(x) if (is.null(x)) "none" else .typst_string(x)
   facts <- c(
     sprintf("    data-words: %s,", .typst_array(m$data_words)),
     sprintf("    names: %s,", .typst_array(.typst_string(c(m$topic_cols, m$data_cols)))),
-    sprintf("    caption: %s, label: %s,", string_or_none(m$caption), string_or_none(label))
+    sprintf("    caption: %s, label: %s,", .typst_string_or_none(m$caption), .typst_string_or_none(label))
   )
   if (m$n_topic == 0) {
     call <- parts$call
@@ -80,6 +79,17 @@
   )
 }
 
+# A Typst string literal, or `none` for `NULL`.
+.typst_string_or_none <- function(x) {
+  if (is.null(x)) "none" else .typst_string(x)
+}
+
+# A topic cell function of a member's call: the real one, or in the last
+# resort (`strict` false) the plain one, which nothing refuses.
+.typst_page_strict <- function(real) {
+  sprintf("if strict { %s } else { tabtibble-topic-plain }", real)
+}
+
 # The call of a table with topic columns as a member of a page wrapper: as
 # `.typst_topic_auto_call()` writes it, with the form the wrapper decided in
 # place of the one the table finds, for whichever forms the table can take.
@@ -89,7 +99,6 @@
 # @keywords internal
 .typst_page_member_call <- function(m) {
   columns <- m$first < m$n_topic
-  strict <- function(real) sprintf("if strict { %s } else { tabtibble-topic-plain }", real)
   line <- if (!m$marked_lines) {
     "tabtibble-topic-plain"
   } else if (m$asks) {
@@ -117,11 +126,11 @@
     .typst_topic_record("form", if (m$auto) "auto" else m$asked, m$caption),
     "  tabtibble-topic-table(",
     "    form,",
-    sprintf("    %s,", if (columns) strict("tabtibble-topic-first.with(id, form + 1)") else "tabtibble-topic-plain"),
-    sprintf("    %s,", if (columns) strict("tabtibble-topic-more.with(id, starts, form + 1)") else "tabtibble-topic-plain"),
+    sprintf("    %s,", if (columns) .typst_page_strict("tabtibble-topic-first.with(id, form + 1)") else "tabtibble-topic-plain"),
+    sprintf("    %s,", if (columns) .typst_page_strict("tabtibble-topic-more.with(id, starts, form + 1)") else "tabtibble-topic-plain"),
     sprintf(
       "    %s,",
-      if (columns) strict(if (m$asks) "tabtibble-topic-head.with(claim: claim)" else "tabtibble-topic-head") else "tabtibble-topic-plain"
+      if (columns) .typst_page_strict(if (m$asks) "tabtibble-topic-head.with(claim: claim)" else "tabtibble-topic-head") else "tabtibble-topic-plain"
     ),
     sprintf("    %s,", line),
     "  )",
@@ -185,12 +194,12 @@ resolve_typst_page_limit <- function(limit = NULL) {
 # @keywords internal
 .typst_page_open <- function(parts, labels, page, limit) {
   lib <- readLines(system.file("typst", "tabtibble-page.typ", package = "tabtibble", mustWork = TRUE), encoding = "UTF-8")
-  names <- sprintf("tabtibble-page-member-%d", seq_along(parts))
-  members <- unlist(lapply(seq_along(parts), function(i) .typst_page_member(parts[[i]], names[[i]], labels[[i]])))
+  member_names <- sprintf("tabtibble-page-member-%d", seq_along(parts))
+  members <- unlist(lapply(seq_along(parts), function(i) .typst_page_member(parts[[i]], member_names[[i]], labels[[i]])))
   c(
     lib,
     members,
-    sprintf("#tabtibble-page(%s, asked: %s, limit: %s)[", .typst_array(names), .typst_string(page), limit)
+    sprintf("#tabtibble-page(%s, asked: %s, limit: %s)[", .typst_array(member_names), .typst_string(page), limit)
   )
 }
 
