@@ -117,7 +117,9 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #' of automatic width is never too narrow, and one on a page of automatic
 #' height is never too tall: the steps that can still be decided are taken
 #' on the home page (1, then 3, then the last resort, without the wrap
-#' limit), and the record's orientation is `"auto"`.
+#' limit), and the record's orientation is `"auto"`. So is it with
+#' `"portrait"` or `"landscape"` there: such a page is never turned, the
+#' tables take the first form that fits on it, and the record says `"auto"`.
 #'
 #' `typst_page_limit` is the wrap limit of step 1. Its default is the ratio
 #' of the heights of the text on the home page and on the flipped page
@@ -138,7 +140,11 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #' one wrapping column, where one column wraps and the others are one line).
 #' Under Typst 0.14.2 and 0.15.1 these are the whole table measured, to
 #' 0.001pt, also under rules of the document for the column header's row
-#' (bold, smaller, larger text). The limit is that of the room for marks
+#' (bold, smaller, larger text). Under such a rule the words of a topic
+#' column's values are measured as the body shows them, by the decision and
+#' by the table's own check of a column too narrow alike (one definition),
+#' so a form the decision takes is never refused because of the rule. The
+#' limit is that of the room for marks
 #' (see `render_typst_table()`): the other cells are measured as the first
 #' row under the column header, so a rule of the document for a row further
 #' down by its number is not taken into account, and the heights can then

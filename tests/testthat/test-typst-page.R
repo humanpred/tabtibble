@@ -712,3 +712,13 @@ test_that("a table with raw cells of their own size is decided on what can be re
   res <- compile_typst_pages(typst_page_document(list(spanning), page = page_letter))
   expect_identical(res$decisions[c("step", "overruns")], data.frame(step = 1L, overruns = "none"), ignore_attr = TRUE)
 })
+
+test_that("an orientation asked for on a page of automatic size leaves the page as it is", {
+  skip_typst_compile_tests()
+  fx <- page_fixture("heading")
+  for (asked in c("portrait", "landscape")) {
+    res <- compile_typst_pages(typst_page_document(list(fx$d), list(fx$topics), page = "#set page(width: 9in, height: auto, margin: 1in)", asked = asked))
+    expect_identical(res$decisions[c("step", "orientation", "form")], data.frame(step = 3L, orientation = "auto", form = 1L), ignore_attr = TRUE)
+    expect_false(any(res$landscape[-1] != res$landscape[[1]]))
+  }
+})
