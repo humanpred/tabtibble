@@ -102,7 +102,7 @@ row, with every heading line in the row of the first one, and with
 every other cell in the first row under the column header. So a rule of
 the document for the column header's row (\verb{#show table.cell.where(y: 0): strong}) is taken as it applies, and a rule for
 a row further down by the row's number (every other row, or the last
-one) is not. That is the limit of the judgement, and what it costs
+one) is not. That is the limit of the judgment, and what it costs
 depends on what such a rule does to the width of a cell. Where the
 cells are narrower in their rows than they would be in the first one,
 a table with room can go without asking for it, and repeats are shown
