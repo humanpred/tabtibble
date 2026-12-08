@@ -224,6 +224,22 @@ d_tab_parts <-
   new_tab_tibble()
 ```
 
+A report that is generated cannot know which of these a table needs:
+whether a topic column has room depends on the widths Typst gives the
+columns, and a table that has not is refused when it is compiled.
+`tabtibble_topic_layout = "auto"` leaves the choice to the table. Every
+topic column is a column where the table can be laid out that way;
+otherwise the outermost topic column moves to the heading line, then the
+next one, until the table can be laid out. So an `"auto"` table is never
+refused for a topic column, and each table of a document finds its own
+form. It costs compile time: a long listing takes about a fifth longer
+than with the layout it ends in.
+
+```{r topic-auto-example}
+conc_auto <- conc_parts
+attr(conc_auto, "tabtibble_topic_layout") <- "auto"
+```
+
 Only the outermost topic columns can be in the heading line: `c("column",
 "header")` is an error.
 

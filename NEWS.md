@@ -1,3 +1,54 @@
+# tabtibble 0.0.2.9003
+
+* New `"auto"` value of `tabtibble_topic_layout`, for all the topic columns
+  of a table at once: the table takes the first form it can be laid out
+  in, found when it is compiled. Every topic column is a column where the
+  table can be laid out that way (as with `"column"`, which stays the
+  default); otherwise the outermost topic column is in the heading line,
+  then the next one too, until the table can be laid out or every topic
+  column is in the line. An `"auto"` table is therefore never refused for
+  a topic column: not for one narrower than a word of its values, and not
+  for a value taller than the page. Whether a table would be refused
+  depends on the widths Typst gives its columns, which no count of
+  characters can tell, so Typst is asked: a probe with the table's columns
+  is measured in the width the table has. The table is the one the layout
+  of the form it took gives, with the same mark, labels and widths, and
+  each table of a document finds its own form.
+  * Where a form has heading lines, it is tried with its tallest line and
+    its tallest value together, whichever groups they belong to. So a
+    table can have one topic column more in the heading line than it
+    strictly needed, and never one fewer.
+  * A table whose every column is a topic column keeps the innermost one a
+    column, and can still be refused for it. A table with a raw column
+    (`tabtibble_typst_raw`) whose cells are `table.cell`s of their own
+    cannot be read cell by cell, and puts every topic column in the
+    heading line.
+  * The heading line's own limit is as it was: a heading line is never
+    refused, so a word in it wider than the table runs over the table's
+    edge, and a line so tall that it leaves no room for a row under it on
+    a page runs off the page.
+  * `"auto"` for some topic columns with `"column"` or `"header"` for
+    others is an error.
+  * Finding the form costs compile time: a long listing takes about a
+    fifth longer with `"auto"` than with the layout it ends in, and nearer
+    a third where two forms had to be tried first. For example, under
+    Typst 0.15.1 a listing of 3,000 rows with two topic columns and five
+    numeric columns compiles in 6.4 s with `"column"` and in 7.6 s with
+    `"auto"`; one with twelve numeric columns and subjects of one long
+    word, which ends with both topic columns in the heading line, in 9.9 s
+    with `"header"` and in 12.7 s with `"auto"`.
+* Every table with topic columns now says which form it has, in one
+  element of metadata, which shows nothing and which a program can ask
+  for (`query(<tabtibble-topic-form>)` in Typst, `typst query` from
+  outside): the table's caption, the layout asked for, and the names of
+  the topic columns in the heading line and of those shown as columns.
+* The Typst source of a table with topic columns is written differently,
+  with the same output: the table's data once (each topic column's
+  distinct values, and the rows), and one function that builds the table
+  in a form, in place of the table written row by row in the form asked
+  for. Code that pins the source needs updating. The source of a long
+  listing is about 40% smaller.
+
 # tabtibble 0.0.2.9002
 
 * The `"typst"` backend shows the topic columns of a table (`topic_cols`)

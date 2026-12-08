@@ -1130,7 +1130,8 @@ resolve_typst_caption <- function(caption = NULL) {
 #' each page the group continues onto; `x` must already be sorted by
 #' `topic_cols` (`new_tab_tibble()` checks this). A topic column is shown in
 #' one of two places, and the `"tabtibble_topic_layout"` attribute of `x`
-#' says which, for all the topic columns at once or for each:
+#' says which, for all the topic columns at once or for each (or leaves it
+#' to the table, with `"auto"`; see below):
 #'
 #' * `"column"` (the default) keeps the topic column as a column, at the
 #'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
@@ -1209,6 +1210,40 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   new heading line the columns' groups start again, and on a page the
 #'   table continues onto both the heading line and the columns' values are
 #'   repeated, each with the mark where it has room.
+#'
+#' `"auto"`, for all the topic columns of a table at once, leaves the choice
+#' among those forms to the table, when it is compiled. Every topic column
+#' is a column where the table can be laid out that way; otherwise the
+#' outermost topic column is in the heading line, then the next one too,
+#' until the table can be laid out or every topic column is in the line. So
+#' an `"auto"` table is never refused for a topic column: not for one
+#' narrower than a word of its values, and not for a value taller than the
+#' page. It is the table that the layout of the form it took gives, with
+#' the same mark, labels and widths.
+#'
+#' * The form is found from the widths Typst gives the table's columns in
+#'   the place the table is written in, so the same table can take another
+#'   form on a wider page, and each table of a document finds its own.
+#' * Where a form has heading lines, it is tried with its tallest line and
+#'   its tallest value together, whichever groups they belong to. So a
+#'   table can have one topic column more in the heading line than it
+#'   strictly needed, and never one fewer.
+#' * A table whose every column is a topic column keeps the innermost one
+#'   a column, and can still be refused for it. A table with a raw column
+#'   whose cells are `table.cell`s of their own cannot be read cell by
+#'   cell, and puts every topic column in the heading line.
+#' * The heading line's own limit, above, remains.
+#' * `"auto"` for some topic columns with another layout for others is an
+#'   error.
+#' * Finding the form costs compile time: a long listing takes about a
+#'   fifth longer with `"auto"` than with the layout it ends in, and nearer
+#'   a third where two forms had to be tried first.
+#'
+#' Every table with topic columns says which form it has in one element of
+#' metadata, which shows nothing and which a program can ask for
+#' (`query(<tabtibble-topic-form>)` in Typst): a dictionary of the table's
+#' `caption` (`none` without one), the layout `asked` for, and the names of
+#' the topic columns in the `heading` line and of those shown as `columns`.
 #'
 #' Other attributes of `x` adjust the table. Those for columns are for the
 #' data columns (the columns not in `topic_cols`):
