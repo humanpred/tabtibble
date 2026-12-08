@@ -271,9 +271,9 @@ lines_with <- function(pages, words) {
 #   be there once.
 # @param shown Whether every row is said to start a page.
 tell_repeats <- function(src, shown) {
-  asks <- grep("^  let starts = tabtibble-topic-starts\\([0-9]+\\)$", src)
+  asks <- grep("^  let starts = tabtibble-topic-starts\\(id, [0-9]+\\)$", src)
   expect_identical(length(asks), 1L)
-  rows <- sub("^  let starts = tabtibble-topic-starts\\(([0-9]+)\\)$", "\\1", src[asks])
+  rows <- sub("^  let starts = tabtibble-topic-starts\\(id, ([0-9]+)\\)$", "\\1", src[asks])
   src[asks] <- if (shown) sprintf("  let starts = range(%s).map(row => true)", rows) else "  let starts = ()"
   src
 }

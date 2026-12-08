@@ -937,6 +937,111 @@ test_that("tables that follow each other in a document each repeat their own val
   expect_identical(sum(word_places(table_parts(pages, "visit", c("Subject", "Group")))$text == "(continued)"), 0L)
 })
 
+test_that("a table over pages repeats its own values under a table in the page header", {
+  skip_typst_compile_tests()
+  # The table in the page header is written again on every page, so in the
+  # order of the document its rows lie among the rows of the table under it.
+  site <- data.frame(Site = c("H1", "H2", "H3"), hx = c("u", "v", "w"), id = sprintf("h%d", 1:3))
+  d <- data.frame(
+    Group = sprintf("G%d", (0:39) %/% 12 + 1), Subject = sprintf("S%02d", (0:39) %/% 4 + 1),
+    x = sprintf("x%d", 1:40), id = sprintf("r%03d", 1:40)
+  )
+  page <- c("#set page(width: 10cm, height: 9cm, margin: (top: 3.6cm, rest: 0.8cm), header: [", typst_table_source(site, "Site"), "])")
+  pages <- compile_typst_table(d, c("Group", "Subject"), page = page)
+  # Seven rows to a page: the first row of each page has the repeats, with
+  # their marks, and no other row has one.
+  expect_identical(
+    expect_topic_lines(table_parts(pages, "Subject", character(0)), d, c("Group", "Subject"), continued = "(continued)"),
+    c(7L, 7L, 7L, 7L, 7L, 5L)
+  )
+  expect_identical(row_line(pages[[3]], "r015"), c("G2", "(continued)", "S04", "(continued)", "x15", "r015"))
+  # The table of the header is whole on every page, each of its groups one
+  # row.
+  for (p in seq_along(pages)) {
+    expect_identical(expect_topic_lines(table_parts(pages[p], "Site", "Subject"), site, "Site", continued = "(continued)"), 3L)
+  }
+})
+
+test_that("a table reads its own rows' markers, and nothing else that has their label", {
+  skip_typst_compile_tests()
+  # A raw column whose every cell holds metadata with the label of the
+  # markers: without a value, and with the fields of a marker. Each shows
+  # "x".
+  d <- data.frame(
+    Arm = rep(c("A", "B", "C", "D", "E"), each = 5)[1:24],
+    mark = rep(c("#metadata(none)<tabtibble-topic-row>x", "#metadata((table: none, row: 1))<tabtibble-topic-row>x"), 12),
+    id = sprintf("r%03d", 1:24)
+  )
+  attr(d, "tabtibble_typst_raw") <- "mark"
+  shown <- d
+  shown$mark <- "x"
+  pages <- compile_typst_table(d, "Arm", page = "#set page(width: 10cm, height: 7cm, margin: 0.8cm)")
+  expect_identical(expect_topic_lines(pages, shown, "Arm", continued = "(continued)"), c(8L, 8L, 8L))
+  expect_identical(row_line(pages[[2]], "r009"), c("B", "(continued)", "x", "r009"))
+  # The document's own metadata with that label, before, between and after
+  # two tables; the tables are the two of a document without it. With the
+  # document's four there is one such element for each row of each table.
+  first <- data.frame(Arm = rep(c("A", "B"), each = 6), visit = sprintf("v%d", 1:12), id = sprintf("a%03d", 1:12))
+  second <- data.frame(Dose = rep(c("D1", "D2"), each = 5), time = sprintf("t%d", 1:10), id = sprintf("b%03d", 1:10))
+  setup <- c("#set page(width: 10cm, height: 6.4cm, margin: 0.8cm)", "#set text(size: 9pt)")
+  count <- "#context [labelled #query(<tabtibble-topic-row>).len()]"
+  with_metadata <- compile_typst(c(
+    setup,
+    "#metadata(none)<tabtibble-topic-row>",
+    typst_table_source(first, "Arm"),
+    "#metadata(1)<tabtibble-topic-row>",
+    "#metadata((table: 1, row: 1))<tabtibble-topic-row>",
+    typst_table_source(second, "Dose"),
+    "#metadata((row: 2))<tabtibble-topic-row>",
+    count
+  ))
+  expect_silent_typst_compile(with_metadata)
+  without <- compile_typst(c(setup, typst_table_source(first, "Arm"), typst_table_source(second, "Dose"), count))
+  expect_silent_typst_compile(without)
+  expect_identical(word_places(with_metadata$pages, drop = "26"), word_places(without$pages, drop = "22"))
+  expect_identical(sum(word_places(with_metadata$pages)$text == "26"), 1L)
+  expect_identical(sum(word_places(without$pages)$text == "22"), 1L)
+  expect_identical(expect_topic_lines(table_parts(without$pages, "Arm", "Dose"), first, "Arm", continued = "(continued)"), c(7L, 5L))
+  expect_identical(
+    expect_topic_lines(table_parts(without$pages, "Dose", c("Arm", "labelled")), second, "Dose", continued = "(continued)"),
+    c(7L, 3L)
+  )
+})
+
+test_that("a table with a table in one of its cells repeats its own values, by its own rows", {
+  skip_typst_compile_tests()
+  # The first row's cell holds a table of six rows, whose markers lie
+  # between those of the first and the second row of the table around it,
+  # with the numbers of its rows 2 to 6.
+  inner <- data.frame(Lot = sprintf("L%d", 1:6), n = sprintf("n%d", 1:6))
+  attr(inner, "tabtibble_topic_continued") <- "(more)"
+  d <- data.frame(Arm = "A", detail = "none", id = sprintf("r%03d", 1:10))
+  d$detail[[1]] <- paste(typst_table_source(inner, "Lot"), collapse = "\n")
+  attr(d, "tabtibble_typst_raw") <- "detail"
+  pages <- compile_typst_table(d, "Arm", page = "#set page(width: 10cm, height: 9cm, margin: 0.8cm)")
+  # The table breaks after its fifth row, and only the sixth has a repeat.
+  expect_identical(lapply(pages, function(page) page$text[page$text %in% d$id]), list(d$id[1:5], d$id[6:10]))
+  expect_identical(row_line(pages[[2]], "r006"), c("A", "(continued)", "none", "r006"))
+  expect_identical(sum(word_places(pages)$text == "(continued)"), 1L)
+  expect_identical(sum(word_places(pages)$text == "(more)"), 0L)
+  expect_identical(word_places(pages)$text[word_places(pages)$text %in% inner$Lot], inner$Lot)
+})
+
+test_that("a table printed twice in a document repeats its values in each place it is printed", {
+  skip_typst_compile_tests()
+  # The same content twice, the second time 2cm down a new page: its rows
+  # break over the pages at other rows than those of the first.
+  d <- data.frame(Arm = rep(c("A", "B"), times = c(5, 9)), visit = sprintf("v%d", 1:14), id = sprintf("r%03d", 1:14))
+  compiled <- compile_typst(c(
+    "#set page(width: 10cm, height: 6.4cm, margin: 0.8cm)", "#set text(size: 9pt)",
+    "#let twice = [", typst_table_source(d, "Arm"), "]",
+    "#twice", "#pagebreak()", "#v(2cm)", "#twice"
+  ))
+  expect_silent_typst_compile(compiled)
+  expect_identical(expect_topic_lines(compiled$pages[1:2], d, "Arm", continued = "(continued)"), c(7L, 7L))
+  expect_identical(expect_topic_lines(compiled$pages[3:5], d, "Arm", continued = "(continued)"), c(3L, 7L, 4L))
+})
+
 test_that("a table gives its marks room from one page width on, and compiles without a word on either side of it", {
   skip_typst_compile_tests()
   d <- subject_groups(c(10, 10))

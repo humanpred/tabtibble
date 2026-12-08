@@ -102,6 +102,13 @@ skip_typst_compile_tests <- function() {
   skip_if_not(isTRUE(quarto::quarto_available()), "Quarto is not available")
 }
 
+# A table's Typst source lines, without the fence of the raw block they are
+# written in.
+typst_table_source <- function(x, topic_cols = character(0), caption = NULL) {
+  src <- utils::capture.output(render_typst_table(x, topic_cols = topic_cols, caption = caption))
+  src[!grepl("^```", src)]
+}
+
 # A table's Typst source as a document: the page setup, then the table in a
 # breakable figure, as Quarto wraps it.
 #
@@ -113,13 +120,12 @@ skip_typst_compile_tests <- function() {
 # @returns A character vector of Typst source lines.
 typst_table_document <- function(x, topic_cols = character(0), page = "#set page(width: 14cm, height: 8cm, margin: 0.8cm)",
                                  caption = NULL, size = "9pt") {
-  src <- utils::capture.output(render_typst_table(x, topic_cols = topic_cols, caption = caption))
   c(
     page,
     sprintf("#set text(size: %s)", size),
     "#show figure: set block(breakable: true)",
     "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", [",
-    src[!grepl("^```", src)],
+    typst_table_source(x, topic_cols, caption),
     "])"
   )
 }
