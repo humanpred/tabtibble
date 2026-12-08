@@ -57,8 +57,8 @@ also supports topic-grouped listings, reproducing LaTeX’s TopicLongTable
 of each page the group continues onto, marked “(continued)” where there
 is room for the mark; the outermost grouping columns, or all of them,
 can instead be a heading line above each group, when a table is too wide
-for them all) via the `tabtibble.backend` option. The “(continued)” mark
-is on by default and makes a long listing compile about half again as
-long; the table’s `tabtibble_topic_continued` attribute set to `""`
-turns it off. See `vignette("example-usage", package = "tabtibble")` for
-details.
+for them all, and a table can be left to find that out for itself) via
+the `tabtibble.backend` option. The “(continued)” mark is on by default
+and makes a long listing compile about half again as long; the table’s
+`tabtibble_topic_continued` attribute set to `""` turns it off. See
+`vignette("example-usage", package = "tabtibble")` for details.

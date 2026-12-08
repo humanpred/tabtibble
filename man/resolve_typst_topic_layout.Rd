@@ -10,14 +10,16 @@ resolve_typst_topic_layout(topic_layout = NULL, topic_cols = character(0))
 \item{topic_layout}{\code{NULL} (every topic column a column), or the
 \code{"tabtibble_topic_layout"} attribute: \code{"column"} or \code{"header"}, either a
 single value for all the topic columns or one value for each, named by
-topic column or in their order. The \code{"header"} columns must be the
-outermost ones; see \code{render_typst_table()}.}
+topic column or in their order; or \code{"auto"}, for all the topic columns.
+The \code{"header"} columns must be the outermost ones; see
+\code{render_typst_table()}.}
 
 \item{topic_cols}{The topic columns, outer to inner.}
 }
 \value{
-A character vector of \code{"column"} and \code{"header"}, one for each
-topic column, the \code{"header"} values first.
+A character vector with one value for each topic column:
+\code{"column"} and \code{"header"}, the \code{"header"} values first, or \code{"auto"} for
+every one.
 }
 \description{
 Resolve where a table shows each of its topic columns
