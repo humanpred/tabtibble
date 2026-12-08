@@ -24,7 +24,7 @@
 #   so a mark that does not fit the text's last line takes a line of its own
 #   and is left out; it is never squeezed in over the next column.
 # * Whether the columns are wide enough for that is the table's own choice,
-#   made once (`.typst_topic_table()`): where the table with room for every
+#   made once (`.typst_topic_call()`): where the table with room for every
 #   mark is no wider than the place it is written in, a topic column asks
 #   for the width of its widest marked value and a heading line for that of
 #   its marked text, each with a block of that width and no height
@@ -35,25 +35,33 @@
 # Neither step reads where anything was laid out, so neither can keep the
 # layout from converging (see `.typst_topic_column_defs()`).
 
-# The definition of the continuation mark and of the test for showing it,
-# which the functions of the topic columns and of the heading line both use.
+# What every table with topic columns has: the definition of the
+# continuation mark and of the test for showing it, which the functions of
+# the topic columns and of the heading line both use; the function that
+# stands in for one of those where the table has no use for it, or is only
+# measured (`tabtibble-topic-plain`: a cell, a header cell or a heading
+# line as its body alone); and the names of the topic columns, outer to
+# inner, for the error messages and for what the table says of its form.
 #
 # @param continued The escaped continuation mark, or `""` for none. It
 #   follows a repeated value after a space.
+# @param topic_cols The names of the topic columns, outer to inner.
 # @returns A character vector of Typst source lines.
 # @keywords internal
-.typst_topic_continued_defs <- function(continued) {
+.typst_topic_shared_defs <- function(continued, topic_cols) {
   c(
     sprintf("#let tabtibble-topic-continued = [%s]", if (nzchar(continued)) paste0(" ", continued) else ""),
     "#let tabtibble-topic-room(width, body, mark) = (",
     "  measure(width: width, body + mark).height <= measure(width: width, body).height + 0.01pt",
-    ")"
+    ")",
+    "#let tabtibble-topic-plain(..cell) = cell.pos().last()",
+    sprintf("#let tabtibble-topic-names = %s", .typst_array(.typst_string(topic_cols)))
   )
 }
 
 # The Typst functions that give the width a table has when nothing narrows
 # it, written before each table that asks for room for its marks (see
-# `.typst_topic_table()`).
+# `.typst_topic_call()`).
 #
 # That width is the widest cell of each column, with the heading lines
 # across all of them, so it is measured on a table of one row whose cell in
@@ -150,13 +158,13 @@
   )
 }
 
-# The Typst functions behind the "column" topic layout, written before each
-# table that uses it.
+# The Typst functions behind a topic column shown as a column, written
+# before each table that can have one.
 #
 # Which rows start a page (or a page column) is worked out once for the
 # whole table, and the cells are told: each row has one marker, in its first
 # topic cell (`tabtibble-topic-row`, metadata that shows nothing), and the
-# `context` the table is written in (see `.typst_topic_table()`) asks where
+# `context` the table is written in (see `.typst_topic_call()`) asks where
 # the table's markers were laid out. A row starts a page when its marker is
 # on another page than the marker of the row above, or higher up the same
 # page (`tabtibble-topic-starts`). The markers are the first of that label
@@ -219,25 +227,24 @@
 # The repeated value is a PDF artifact, like a repeated table header: a
 # screen reader reads each value once, in its group's first row.
 #
-# @param continued The escaped continuation mark, or `""` for none. It
-#   follows a repeated value.
-# @param topic_cols The names of the topic columns shown as columns, for
-#   the error messages.
-# @param words The words each column's values need room for, one string of
-#   Typst source per column (see `.typst_topic_words()`).
-# @param repeats The values of each column that a table with room gives
-#   the width of, with the mark: those of the cells that can show a repeat,
-#   one Typst array of content per column (see `.typst_content_array()`),
-#   an empty one for a column that asks for nothing.
+# A `level` is the number of a topic column among all the table's topic
+# columns, outer to inner, whichever of them are shown as columns; `marked`
+# is the level of the first one that is, whose cells have the row's marker.
+#
+# @param words The words the values of each topic column need room for, one
+#   string of Typst source per topic column (see `.typst_topic_words()`).
+# @param repeats The values of each topic column that a table with room
+#   gives the width of, with the mark: those of the cells that can show a
+#   repeat, one Typst array of content per topic column (see
+#   `.typst_content_array()`), an empty one for a column that asks for
+#   nothing.
 # @param caption The table's caption, for the error messages, or `NULL`.
 # @returns A character vector of Typst source lines.
 # @keywords internal
-.typst_topic_column_defs <- function(continued, topic_cols, words, repeats, caption = NULL) {
+.typst_topic_column_defs <- function(words, repeats, caption = NULL) {
   where <- if (is.null(caption)) "" else paste0("in the table \"", caption, "\", ")
   c(
-    .typst_topic_continued_defs(continued),
     sprintf("#let tabtibble-topic-where = %s", .typst_string(where)),
-    sprintf("#let tabtibble-topic-names = (%s)", paste0(.typst_string(topic_cols), ",", collapse = " ")),
     "#let tabtibble-topic-words = (",
     paste0("  ", words, ","),
     ")",
@@ -270,7 +277,6 @@
     "      + \" more width, or put topic columns in the heading line (the table's tabtibble_topic_layout attribute).\")",
     "  }",
     "}))",
-    "#let tabtibble-topic-plain(..cell) = cell.pos().last()",
     "#let tabtibble-topic-claim(level, body) = stack(body, context block(",
     "  width: measure(stack(..tabtibble-topic-repeats.at(level - 1).map(value => value + tabtibble-topic-continued))).width,",
     "  height: 0pt,",
@@ -287,13 +293,13 @@
     "  }))",
     "  if claim { tabtibble-topic-claim(level, body) } else { body }",
     "}",
-    "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
+    "#let tabtibble-topic-first(marked, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
     "  tabtibble-topic-fits(level, body)",
-    "  if level == 1 { tabtibble-topic-row }",
+    "  if level == marked { tabtibble-topic-row }",
     "  body",
     "})",
-    "#let tabtibble-topic-more(starts, row, level, body) = block(breakable: false, {",
+    "#let tabtibble-topic-more(starts, marked, row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
     "  if starts.at(row - 1, default: false) {",
     "    place(top + left, pdf.artifact(layout(size => {",
@@ -302,21 +308,138 @@
     "    })))",
     "    tabtibble-topic-fits(level, body)",
     "  }",
-    "  if level == 1 { tabtibble-topic-row }",
+    "  if level == marked { tabtibble-topic-row }",
     "  hide(body)",
     "})"
   )
 }
 
-# The Typst source around a table that has to be told something before it
-# is written: which of its rows start a page, and whether it has room for
-# its marks. Such a table is written as a function of the topic functions
-# that depend on the answer; its parameters have the names of the functions
-# they stand for, so a table's rows are written the same either way.
+# The distinct values of a topic column and, for each row, which of them the
+# row has. A missing value and an empty one are two values: they are two
+# groups, and a heading line names them differently.
 #
-# * A table with topic columns is called in a `context`, which is where the
-#   rows that start a page are found (`tabtibble-topic-starts`, for as many
-#   rows as the table has) and given to the cells that can show a repeat.
+# @param text The column's escaped cell texts, one per row.
+# @param missing Whether each row's value is missing.
+# @returns A list of `index` (for each row, the place of its value among the
+#   distinct ones, counted from 0 as Typst counts), and the distinct values'
+#   `text` and `missing`.
+# @keywords internal
+.typst_topic_distinct <- function(text, missing) {
+  key <- paste(missing, text)
+  first <- !duplicated(key)
+  list(index = match(key, key[first]) - 1L, text = text[first], missing = missing[first])
+}
+
+# The data of a table with topic columns, written once for every form the
+# table can take (see `.typst_topic_builder()`): the topic columns' header
+# cells, their distinct values as a cell shows them and as a heading line
+# does, and the rows.
+#
+# A row is `(start, topics, data)`: the level of the outermost topic column
+# whose group the row starts (one more than the number of topic columns for
+# a row that starts none: a row that starts a group starts one in every
+# column inside it), for each topic column the place of the row's value
+# among the column's distinct values, and the row's data cells.
+#
+# @param heads The header cells of the topic columns, as Typst content.
+# @param values,pieces For each topic column, its distinct values as a
+#   Typst array of content (see `.typst_array()`): as a cell shows them, and
+#   as a heading line does.
+# @param start,index,cells For each row: `start`; a matrix of the places of
+#   its topic values, one column per topic column; and its data cells, as
+#   one Typst array per row.
+# @returns A character vector of Typst source lines.
+# @keywords internal
+.typst_topic_data <- function(heads, values, pieces, start, index, cells) {
+  c(
+    sprintf("#let tabtibble-topic-heads = %s", .typst_array(heads)),
+    "#let tabtibble-topic-values = (",
+    paste0("  ", values, ","),
+    ")",
+    "#let tabtibble-topic-pieces = (",
+    paste0("  ", pieces, ","),
+    ")",
+    "#let tabtibble-topic-rows = (",
+    sprintf(
+      "  (%d, %s, %s),", start,
+      apply(index, 1, .typst_array),
+      cells
+    ),
+    ")"
+  )
+}
+
+# The Typst function that builds a table with topic columns in one of its
+# forms, from the table's data (see `.typst_topic_data()`).
+#
+# The form is the number of outermost topic columns that are in the heading
+# line; the others are columns, at the left. So the rows are written once,
+# and "column" (form 0), "header" (every topic column) and a mixed layout
+# are one table built three ways. A heading line stands above each row that
+# starts a group of a topic column in it, with the values of those columns
+# joined by ", "; a topic cell is a group's first where its row starts a
+# group of its column, and otherwise one that can show a repeat.
+#
+# What the cells, the header cells and the heading lines are is given by
+# the caller (see `.typst_topic_call()`): the real functions, or plain ones
+# where the table is only measured.
+#
+# @param n_topic The number of topic columns.
+# @param tracks The Typst track sizes of the data columns, as one Typst
+#   array.
+# @param align The alignment of each data column.
+# @param header_cols The number of leading data columns that label their
+#   rows.
+# @param heads The header cells of the data columns, as Typst content.
+# @returns A character vector of Typst source lines.
+# @keywords internal
+.typst_topic_builder <- function(n_topic, tracks, align, header_cols, heads) {
+  n_data <- length(heads)
+  c(
+    "#let tabtibble-topic-table(form, first, more, head, line) = {",
+    "  let cells = ()",
+    "  let group = 0",
+    "  for (number, row) in tabtibble-topic-rows.enumerate(start: 1) {",
+    "    let (start, topics, data) = row",
+    "    if start <= form {",
+    "      group += 1",
+    # `align: left` because a spanning cell otherwise takes the alignment of
+    # the first column it covers (right, for a numeric column).
+    sprintf("      cells.push(table.header(level: 2, table.cell(colspan: %d - form, align: left, line(group, strong(", n_topic + n_data),
+    "        range(form).map(level => tabtibble-topic-pieces.at(level).at(topics.at(level))).join([, ]),",
+    "      )))))",
+    "    }",
+    sprintf("    for level in range(form, %d) {", n_topic),
+    "      let value = tabtibble-topic-values.at(level).at(topics.at(level))",
+    "      cells.push(if start <= level + 1 { first(level + 1, value) } else { more(number, level + 1, value) })",
+    "    }",
+    "    for cell in data { cells.push(cell) }",
+    "  }",
+    "  table(",
+    sprintf("    columns: (auto,) * (%d - form) + %s,", n_topic, tracks),
+    sprintf("    align: (left,) * (%d - form) + %s,", n_topic, .typst_array(align)),
+    if (header_cols > 0) sprintf("    table.vline(x: %d - form),", n_topic + header_cols),
+    "    table.header(",
+    "      repeat: true,",
+    sprintf("      ..range(form, %d).map(level => head(level + 1, tabtibble-topic-heads.at(level))),", n_topic),
+    if (n_data > 0) paste0("      ", paste0(heads, ",", collapse = " ")),
+    "      table.hline(),",
+    "    ),",
+    "    ..cells,",
+    "    table.hline(),",
+    "  )",
+    "}"
+  )
+}
+
+# The Typst source that writes a table with topic columns in a form: the
+# call of the table's function (see `.typst_topic_builder()`) with what it
+# has to be told first.
+#
+# * A table with a topic column shown as a column is called in a `context`,
+#   which is where the rows that start a page are found
+#   (`tabtibble-topic-starts`, for as many rows as the table has) and given
+#   to the cells that can show a repeat.
 # * A table that asks for room for its marks is called twice. The first call
 #   is only measured for the width it has when nothing narrows it
 #   (`tabtibble-topic-width`, see `.typst_topic_width_defs()`), with
@@ -330,79 +453,88 @@
 # place: widths that add up to the place's width within rounding give the
 # room up, where Typst might otherwise narrow a column for it.
 #
-# @param topic_cells Whether the table has topic columns shown as columns.
-# @param marked_lines Whether the table has a heading line with a mark.
+# Before the table, one element of metadata, which shows nothing, says what
+# the table is and which form it has, for a program that asks
+# (`query(<tabtibble-topic-form>)`): its caption, the layout asked for, and
+# the names of the topic columns in the heading line and of those shown as
+# columns.
+#
+# @param form The form: the number of topic columns in the heading line.
+# @param n_topic The number of topic columns.
+# @param marked_lines Whether the heading lines have a mark.
 # @param asks Whether the table asks for room for its marks.
 # @param rows The number of rows of the table.
-# @returns A list of two character vectors of Typst source lines: `open`,
-#   the line that opens the table, and `close`, which follows the table's
-#   `)`.
+# @param asked The layout asked for, one value per topic column or one for
+#   all.
+# @param caption The table's caption, or `NULL`.
+# @returns A character vector of Typst source lines.
 # @keywords internal
-.typst_topic_table <- function(topic_cells, marked_lines, asks, rows) {
-  if (!topic_cells && !asks) {
-    return(list(open = "#table(", close = character(0)))
-  }
-  parts <- rbind(
-    data.frame(
-      name = "tabtibble-topic-first", measured = "tabtibble-topic-plain", written = "tabtibble-topic-first",
-      cells = TRUE, told = FALSE
-    ),
-    data.frame(
-      name = "tabtibble-topic-more", measured = "tabtibble-topic-plain", written = "tabtibble-topic-more.with(starts)",
-      cells = TRUE, told = TRUE
-    ),
-    data.frame(
-      name = "tabtibble-topic-head", measured = "tabtibble-topic-claim", written = "tabtibble-topic-head.with(claim: claim)",
-      cells = TRUE, told = FALSE
-    ),
-    data.frame(
-      name = "tabtibble-topic-line", measured = "tabtibble-topic-line-claim",
-      written = "tabtibble-topic-line.with(claim: claim)", cells = FALSE, told = FALSE
-    )
+.typst_topic_call <- function(form, n_topic, marked_lines, asks, rows, asked, caption = NULL) {
+  columns <- form < n_topic
+  marked_lines <- marked_lines && form > 0
+  measured <- c(
+    "tabtibble-topic-plain", "tabtibble-topic-plain",
+    if (columns) "tabtibble-topic-claim" else "tabtibble-topic-plain",
+    if (marked_lines) "tabtibble-topic-line-claim" else "tabtibble-topic-plain"
   )
-  # A table that does not ask is a function only of the cells that are told
-  # which rows start a page.
-  parts <- parts[(asks | parts$told) & ((parts$cells & topic_cells) | (!parts$cells & marked_lines)), ]
-  call <- c(
+  written <- c(
+    if (columns) sprintf("tabtibble-topic-first.with(%d)", form + 1L) else "tabtibble-topic-plain",
+    if (columns) sprintf("tabtibble-topic-more.with(starts, %d)", form + 1L) else "tabtibble-topic-plain",
+    if (!columns) "tabtibble-topic-plain" else if (asks) "tabtibble-topic-head.with(claim: claim)" else "tabtibble-topic-head",
+    if (!marked_lines) {
+      "tabtibble-topic-plain"
+    } else if (asks) {
+      "tabtibble-topic-line.with(claim: claim)"
+    } else {
+      "tabtibble-topic-line"
+    }
+  )
+  around <- if (asks && columns) {
+    c("#layout(size => context {", "})")
+  } else if (asks) {
+    c("#layout(size => {", "})")
+  } else if (columns) {
+    c("#context {", "}")
+  } else {
+    c("#{", "}")
+  }
+  c(
+    around[[1]],
     if (asks) {
       c(
         "  let claim = tabtibble-topic-width(tabtibble-topic-table(",
-        paste0("    ", parts$measured, ","),
+        sprintf("    %d,", form),
+        paste0("    ", measured, ","),
         "  )) + 0.01pt <= size.width"
       )
     },
-    if (topic_cells) sprintf("  let starts = tabtibble-topic-starts(%d)", rows),
+    if (columns) sprintf("  let starts = tabtibble-topic-starts(%d)", rows),
+    .typst_topic_record(as.character(form), asked, caption),
     "  tabtibble-topic-table(",
-    paste0("    ", parts$written, ","),
-    "  )"
-  )
-  around <- if (!asks) {
-    c("#context {", "}")
-  } else if (topic_cells) {
-    c("#layout(size => context {", "})")
-  } else {
-    c("#layout(size => {", "})")
-  }
-  list(
-    open = sprintf("#let tabtibble-topic-table(%s) = table(", paste(parts$name, collapse = ", ")),
-    close = c(around[[1]], call, around[[2]])
+    sprintf("    %d,", form),
+    paste0("    ", written, ","),
+    "  )",
+    around[[2]]
   )
 }
 
-# One row's topic cells in the "column" layout.
+# The Typst source of the metadata that says what a table is and which form
+# it has (see `.typst_topic_call()`).
 #
-# @param values The row's escaped topic values, outer to inner.
-# @param starts Whether the row starts a group at each topic level (a row of
-#   `topic_group_changes()`).
-# @param row The number of the row in its table, which a cell that can show
-#   a repeat is written with.
-# @returns A character vector of Typst cells, one per topic column.
+# @param form The form, as Typst source: a number, or the name of the
+#   variable that holds it.
+# @inheritParams .typst_topic_call
+# @returns One line of Typst source.
 # @keywords internal
-.typst_topic_column_cells <- function(values, starts, row) {
-  level <- seq_along(values)
-  cells <- sprintf("tabtibble-topic-first(%d)[%s]", level, values)
-  cells[!starts] <- sprintf("tabtibble-topic-more(%d, %d)[%s]", row, level[!starts], values[!starts])
-  cells
+.typst_topic_record <- function(form, asked, caption = NULL) {
+  sprintf(
+    paste0(
+      "  [#metadata((caption: %s, asked: %s, heading: tabtibble-topic-names.slice(0, %s),",
+      " columns: tabtibble-topic-names.slice(%s)))<tabtibble-topic-form>]"
+    ),
+    if (is.null(caption)) "none" else .typst_string(caption),
+    .typst_array(.typst_string(asked)), form, form
+  )
 }
 
 # The values a topic column can show again with the mark: those of the
@@ -476,7 +608,20 @@
   text
 }
 
-# The text of a topic heading line: the topic values, outer to inner.
+# Items of Typst source as a Typst array.
+#
+# @param items A character vector of Typst source.
+# @returns A single string: `(a, b,)`, or `()` for no items.
+# @keywords internal
+.typst_array <- function(items) {
+  if (length(items) == 0) {
+    return("()")
+  }
+  sprintf("(%s)", paste0(items, ",", collapse = " "))
+}
+
+# The values of a topic column as a heading line shows them. A line has the
+# values of all the topic columns in it, outer to inner, joined by ", ".
 #
 # A value with nothing to show is written as "(missing)" when it is
 # missing and as "(blank)" when it is empty or only spaces. In a column, an
@@ -485,19 +630,16 @@
 # strong text. The two differ so that a missing and an empty value, which
 # are two groups, do not make two lines that read the same.
 #
-# @param names The escaped names of the topic columns in the line.
-# @param values Their escaped values for the group.
-# @param labels Whether each value is preceded by its column's name.
+# @param name The escaped name of the topic column.
+# @param values Its escaped values.
+# @param labels Whether each value is preceded by the column's name.
 # @param missing Whether each value is missing.
-# @returns A single string of Typst markup.
+# @returns A character vector of Typst markup, one element per value.
 # @keywords internal
-.typst_topic_line <- function(names, values, labels, missing = rep(FALSE, length(values))) {
+.typst_topic_pieces <- function(name, values, labels, missing = rep(FALSE, length(values))) {
   values[.typst_is_blank(values)] <- "(blank)"
   values[missing] <- "(missing)"
-  if (labels) {
-    values <- paste0(names, ": ", values)
-  }
-  paste(values, collapse = ", ")
+  if (labels) sprintf("%s: %s", name, values) else values
 }
 
 # The characters that show nothing: spaces of every kind (the no-break
@@ -968,14 +1110,12 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
   topic_layout <- resolve_typst_topic_layout(attr(x, "tabtibble_topic_layout", exact = TRUE), topic_cols)
   topic_continued <- resolve_typst_topic_continued(attr(x, "tabtibble_topic_continued", exact = TRUE))
   n_topic <- length(topic_cols)
-  # The topic columns written in the heading line, and those written as
-  # columns before the data columns.
-  line_cols <- topic_cols[topic_layout == "header"]
-  lead_cols <- topic_cols[topic_layout == "column"]
-  n_line <- length(line_cols)
-  n_lead <- length(lead_cols)
+  # The form of the table: how many of its outermost topic columns are in
+  # the heading line. The others are columns, before the data columns.
+  form <- sum(topic_layout == "header")
   data_cols <- setdiff(names(x), topic_cols)
-  if (n_line > 0 && n_lead + length(data_cols) == 0) {
+  n_data <- length(data_cols)
+  if (form > 0 && n_topic - form + n_data == 0) {
     stop(
       "`tabtibble_topic_layout = \"header\"` needs at least one column that is not a topic column.",
       call. = FALSE
@@ -988,90 +1128,108 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
       call. = FALSE
     )
   }
-  n_col <- length(data_cols)
-  align <- c(rep("left", n_lead), resolve_typst_align(x[data_cols], attr(x, "tabtibble_align", exact = TRUE)))
-  columns <- resolve_typst_widths(x[data_cols], attr(x, "tabtibble_widths", exact = TRUE), n_lead = n_lead)
+  align <- resolve_typst_align(x[data_cols], attr(x, "tabtibble_align", exact = TRUE))
+  widths <- attr(x, "tabtibble_widths", exact = TRUE)
   header_cols <- resolve_typst_header_cols(x[data_cols], attr(x, "tabtibble_header_cols", exact = TRUE))
-  topic_names <- escape_typst(topic_cols)
+  heads <- vapply(escape_typst(data_cols), .typst_header_cell, character(1))
+  topic_heads <- vapply(escape_typst(topic_cols), .typst_header_cell, character(1))
   n_row <- nrow(x)
-  if (n_row > 0 && n_topic > 0) {
-    changes <- topic_group_changes(x, topic_cols)
-    topic_values <- lapply(x[topic_cols], .typst_column_text)
-  }
-  header_cells <- vapply(escape_typst(c(lead_cols, data_cols)), .typst_header_cell, character(1))
-  line <- seq_len(n_line)
-  lead <- n_line + seq_len(n_lead)
+  # Each row's data cells.
+  cells <- lapply(seq_len(n_row), function(i) {
+    vapply(data_cols, function(cn) .typst_cell(.typst_column_text(x[[cn]][i], cn %in% raw_cols)), character(1))
+  })
 
-  # The Typst functions of the topic columns are written only where there is
-  # a topic cell to call them, and those of the heading line only where
-  # there is a heading line and a mark for its repeats.
-  topic_cells <- n_row > 0 && n_lead > 0
-  marked_lines <- n_row > 0 && n_line > 0 && nzchar(topic_continued)
-  repeat_values <- if (topic_cells && nzchar(topic_continued)) {
-    lapply(lead, function(lvl) .typst_topic_repeat_values(topic_values[[lvl]], changes[, lvl]))
-  } else {
-    list()
+  cat("```{=typst}\n")
+  if (n_topic == 0 || n_row == 0) {
+    # No group to show: a table as Typst has it, with the topic columns that
+    # are columns in its column header.
+    lead <- seq_len(n_topic)[topic_layout == "column"]
+    lines <- c(
+      "#table(",
+      sprintf("  columns: %s,", resolve_typst_widths(x[data_cols], widths, n_lead = length(lead))),
+      sprintf("  align: %s,", .typst_array(c(rep("left", length(lead)), align))),
+      if (header_cols > 0) sprintf("  table.vline(x: %d),", length(lead) + header_cols),
+      sprintf("  table.header(repeat: true, %s, table.hline(),),", paste(c(topic_heads[lead], heads), collapse = ", ")),
+      sprintf("  %s,", vapply(cells, paste, character(1), collapse = ", ")),
+      "  table.hline(),",
+      ")",
+      "```"
+    )
+    cat(lines, sep = "\n")
+    return(invisible(NULL))
   }
-  # A table asks for room for its marks (see `.typst_topic_table()`) when it
+
+  changes <- topic_group_changes(x, topic_cols)
+  topic_text <- lapply(x[topic_cols], .typst_column_text)
+  distinct <- lapply(topic_cols, function(cn) .typst_topic_distinct(topic_text[[cn]], is.na(x[[cn]])))
+  in_line <- seq_len(n_topic) <= form
+  marked_lines <- form > 0 && nzchar(topic_continued)
+  # The values a topic column shown as a column can repeat with the mark.
+  repeat_values <- lapply(seq_len(n_topic), function(lvl) {
+    if (in_line[[lvl]] || !nzchar(topic_continued)) character(0) else .typst_topic_repeat_values(topic_text[[lvl]], changes[, lvl])
+  })
+  # A table asks for room for its marks (see `.typst_topic_call()`) when it
   # has a marked line or a value to mark, and when the width of each of its
   # columns is its content's or a length: a share of the table's width
   # ("40%", "2fr") is no width in the layout without bounds that the asking
   # is decided from.
-  claims <- (marked_lines || any(lengths(repeat_values) > 0)) &&
-    !any(grepl("(%|fr)$", attr(x, "tabtibble_widths", exact = TRUE)))
+  asks <- (marked_lines || any(lengths(repeat_values) > 0)) && !any(grepl("(%|fr)$", widths))
 
-  cat("```{=typst}\n")
-  if (topic_cells) {
-    words <- vapply(lead, function(lvl) .typst_topic_words(topic_values[[lvl]]), character(1))
-    repeats <- if (claims) vapply(repeat_values, .typst_content_array, character(1)) else rep("()", n_lead)
-    cat(.typst_topic_column_defs(topic_continued, lead_cols, words, repeats, caption), sep = "\n")
-    header_cells[seq_len(n_lead)] <- sprintf("tabtibble-topic-head(%d)%s", seq_len(n_lead), header_cells[seq_len(n_lead)])
+  # What every table with topic columns has, and then the Typst functions
+  # of what its form has: topic columns shown as columns, heading lines with
+  # a mark, a width to measure.
+  cat(.typst_topic_shared_defs(topic_continued, topic_cols), sep = "\n")
+  if (form < n_topic) {
+    words <- vapply(
+      seq_len(n_topic),
+      function(lvl) if (in_line[[lvl]]) "()" else .typst_topic_words(topic_text[[lvl]]),
+      character(1)
+    )
+    repeats <- vapply(repeat_values, function(values) .typst_content_array(if (asks) values else character(0)), character(1))
+    cat(.typst_topic_column_defs(words, repeats, caption), sep = "\n")
   }
   if (marked_lines) {
-    if (!topic_cells) {
-      cat(.typst_topic_continued_defs(topic_continued), sep = "\n")
-    }
     cat(.typst_topic_line_defs(), sep = "\n")
-    # The number of each row's heading-line group.
-    line_group <- cumsum(changes[, n_line])
   }
-  if (claims) {
+  if (asks) {
     cat(.typst_topic_width_defs(), sep = "\n")
   }
-  around <- .typst_topic_table(topic_cells, marked_lines, claims, n_row)
-  cat(around$open, "\n", sep = "")
-  cat("  columns: ", columns, ",\n", sep = "")
-  cat("  align: (", paste(align, collapse = ", "), ",),\n", sep = "")
-  if (header_cols > 0) {
-    cat("  table.vline(x: ", n_lead + header_cols, "),\n", sep = "")
-  }
-  cat("  table.header(repeat: true, ", paste(header_cells, collapse = ", "), ", table.hline(),),\n", sep = "")
-
-  for (i in seq_len(n_row)) {
-    cells <- vapply(data_cols, function(cn) .typst_cell(.typst_column_text(x[[cn]][i], cn %in% raw_cols)), character(1))
-    if (n_topic > 0) {
-      values <- vapply(topic_values, function(column) column[[i]], character(1))
-      # The innermost level of the heading line starts a group whenever any
-      # level of it does.
-      if (n_line > 0 && changes[i, n_line]) {
-        # `align: left` because a spanning cell otherwise takes the
-        # alignment of the first column it covers (right, for a numeric
-        # column).
-        missing <- vapply(topic_cols[line], function(cn) is.na(x[[cn]][i]), logical(1))
-        text <- paste0("[*", .typst_topic_line(topic_names[line], values[line], topic_labels, missing), "*]")
-        cat(
-          "  table.header(level: 2, table.cell(colspan: ", n_lead + n_col, ", align: left",
-          if (marked_lines) sprintf(", tabtibble-topic-line(%d)%s)", line_group[[i]], text) else paste0(")", text),
-          "),\n",
-          sep = ""
-        )
+  # A topic column's values as a cell shows them, where it is a column, and
+  # as a heading line does, where it is in the line.
+  values <- vapply(
+    seq_len(n_topic),
+    function(lvl) .typst_array(if (in_line[[lvl]]) character(0) else .typst_cell(distinct[[lvl]]$text)),
+    character(1)
+  )
+  pieces <- vapply(
+    seq_len(n_topic),
+    function(lvl) {
+      if (!in_line[[lvl]]) {
+        return("()")
       }
-      cells <- c(.typst_topic_column_cells(values[lead], changes[i, lead], i), cells)
-    }
-    cat("  ", paste(cells, collapse = ", "), ",\n", sep = "")
+      .typst_array(.typst_cell(
+        .typst_topic_pieces(escape_typst(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
+      ))
+    },
+    character(1)
+  )
+  # The outermost topic column whose group each row starts, if any.
+  start <- apply(changes, 1, function(starts) match(TRUE, starts, nomatch = n_topic + 1L))
+  # The data columns' widths, as Typst tracks: their own, or automatic.
+  tracks <- resolve_typst_widths(x[data_cols], widths)
+  if (is.null(widths)) {
+    tracks <- sprintf("(auto,) * %s", tracks)
   }
-  cat("  table.hline(),\n")
-  cat(c(")", around$close, "```"), sep = "\n")
+  index <- vapply(distinct, function(column) column$index, integer(n_row))
+  cat(
+    .typst_topic_data(
+      topic_heads, values, pieces, start, matrix(index, nrow = n_row), vapply(cells, .typst_array, character(1))
+    ),
+    .typst_topic_builder(n_topic, tracks, align, header_cols, heads),
+    .typst_topic_call(form, n_topic, marked_lines, asks, n_row, topic_layout, caption),
+    "```",
+    sep = "\n"
+  )
   invisible(NULL)
 }
 
