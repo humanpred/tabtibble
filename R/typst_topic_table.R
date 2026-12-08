@@ -1501,7 +1501,8 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
   member <- list(
     n_topic = n_topic, first = form, last = form, auto = auto, asked = topic_layout, rows = n_row,
     marked_lines = FALSE, asks = FALSE, caption = caption, topic_cols = topic_cols, data_cols = data_cols,
-    data_words = data_words, head_words = .typst_header_words(c(topic_cols, data_cols))
+    data_words = data_words, head_words = .typst_header_words(c(topic_cols, data_cols)),
+    line_words = rep("()", n_topic)
   )
   if (n_topic == 0 || n_row == 0) {
     # No group to show: a table as Typst has it, with the topic columns that
@@ -1526,6 +1527,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
       data_words
     )
     member$head_words <- .typst_header_words(member$data_cols)
+    member$line_words <- character(0)
     member$n_topic <- 0L
     member$first <- 0L
     member$last <- 0L
@@ -1612,6 +1614,19 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
   } else {
     .typst_topic_call(form, n_topic, marked_lines, asks, n_row, topic_layout, caption)
   }
+  # The words of each topic column's values as a heading line shows them.
+  member$line_words <- vapply(
+    seq_len(n_topic),
+    function(lvl) {
+      if (!can_line[[lvl]]) {
+        return("()")
+      }
+      .typst_strong_word_array(
+        .typst_topic_pieces(escape_typst(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
+      )
+    },
+    character(1)
+  )
   member$first <- if (auto) 0L else form
   member$last <- last
   member$marked_lines <- marked_lines

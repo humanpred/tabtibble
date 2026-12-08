@@ -21,6 +21,8 @@
 # * `data-words`: the words of each other column's values;
 # * `head-words`: the words of each column's header (topic columns first),
 #   measured in the header's row;
+# * `line-words`: the words of each topic column's values as a heading line
+#   shows them;
 # * `names`: the names of the columns, topic columns first;
 #   `caption` and `label`;
 # * `write(decision)`: the table, written in `decision.form`. With
@@ -38,6 +40,7 @@
   facts <- c(
     sprintf("    data-words: %s,", .typst_array(m$data_words)),
     sprintf("    head-words: %s,", .typst_array(m$head_words)),
+    sprintf("    line-words: %s,", .typst_array(m$line_words)),
     sprintf("    names: %s,", .typst_array(.typst_string(c(m$topic_cols, m$data_cols)))),
     sprintf("    caption: %s, label: %s,", .typst_string_or_none(m$caption), .typst_string_or_none(label))
   )

@@ -21,8 +21,10 @@ test_that("the facts a page wrapper reads of a table are its forms, columns and 
   expect_identical(m$topic_cols, c("Part", "Subject"))
   expect_identical(m$data_cols, "x y")
   expect_identical(m$data_words, "([1], [2], [3], [4], [5], [6],)")
-  # Every column's header words, strong as the header writes them.
+  # Every column's header words, strong as the header writes them, and the
+  # words of each topic column's values in a heading line.
   expect_identical(m$head_words, c("([*Part*],)", "([*Subject*],)", "([*x*], [*y*],)"))
+  expect_identical(m$line_words, c("([*A*], [*B*],)", "([*S1*], [*S2*], [*S3*], [*S4*], [*S5*], [*S6*],)"))
   # A raw column's cells are markup: only its header's words.
   raw <- data.frame(a = c("#strong[one two]", "x"), b = 1:2)
   attr(raw, "tabtibble_typst_raw") <- "a"
@@ -60,6 +62,7 @@ test_that("a plain table's member binds the table and writes it as it is", {
       "    whole: form => whole, topics: 0, first: 0, last: 0, topic-words: (), topic-values: (),",
       "    data-words: (([x], [y], [z],), ([1.5], [\\u{2212}2],),),",
       "    head-words: (([*a*],), ([*n*],),),",
+      "    line-words: (),",
       "    names: (\"a\", \"n\",),",
       "    caption: \"T\", label: \"tbl-t\",",
       "    write: decision => whole,",
@@ -91,6 +94,7 @@ test_that("a topic table's member binds its own definitions and writes it in the
       "    topic-words: tabtibble-topic-words, topic-values: tabtibble-topic-values,",
       "    data-words: (([1], [2], [3], [4], [5], [6],),),",
       "    head-words: (([*Part*],), ([*x*],),),",
+      "    line-words: (([*A*], [*B*],),),",
       "    names: (\"Part\", \"x\",),",
       "    caption: none, label: none,"
     )
@@ -586,4 +590,13 @@ test_that("a caller that does not print at the top level gets the tables without
   expect_silent(with_tabtibble_auto_asis(TRUE, with_tabtibble_render_mode("quarto", with_tabtibble_backend("markdown", {
     knit_print(page_tab_tibble("auto"))
   }))))
+})
+
+test_that("a heading line narrower than a word of it does not fit, and overruns at the last resort", {
+  skip_typst_compile_tests()
+  d <- page_fixture("heading")$d
+  d$Group <- rep(c(strrep("Averylongword", 25), "B", "C"), each = 10)
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  res <- compile_typst_pages(typst_page_document(list(d), list("Group"), page = page_letter))
+  expect_identical(res$decisions[c("step", "form", "overruns")], data.frame(step = 5L, form = 1L, overruns = "true"), ignore_attr = TRUE)
 })

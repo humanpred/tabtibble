@@ -82,6 +82,9 @@
   if column < topics { m.topic-words.at(form + column) } else { m.data-words.at(column - topics) }
 }
 #let tabtibble-page-head-words(m, form, column) = m.head-words.at(form + column)
+// The words of a form's heading lines: of the values of the topic columns
+// in the line.
+#let tabtibble-page-line-words(m, form) = range(form).map(level => m.line-words.at(level)).flatten()
 #let tabtibble-page-insets() = {
   let inset = table.inset
   let get(key, fallback) = {
@@ -101,9 +104,9 @@
   measure(table(columns: count, column-gutter: 0pt, table.header(..row))).width - count * insets.x
 }
 // A form fits an area when no column is narrower than the longest word of
-// its values or of its header, and no topic value, under the column header
-// and the tallest heading line, is taller than the area: measured on a
-// probe of the form's
+// its values or of its header, no heading line is narrower than the longest
+// word in it, and no topic value, under the column header and the tallest
+// heading line, is taller than the area: measured on a probe of the form's
 // cells (as tabtibble's "auto" layout measures one). A form whose cells
 // cannot be read one by one fits where it has no topic column left as a
 // column, as tabtibble's "auto" layout takes such a table; nothing else of it
@@ -119,13 +122,18 @@
     let words = tabtibble-page-head-words(m, form, column)
     if insets == none { measure(stack(..words)).width } else { tabtibble-page-in-header(count, column, stack(..words), insets) }
   })
+  let line-words = tabtibble-page-line-words(m, form)
   let probe = table(
     columns: whole.columns,
     ..cells.head,
     ..if cells.lines.len() > 0 {
       (table.cell(colspan: count, stack(
         block(height: 0pt, stack(..cells.lines)),
-        layout(size => block(height: tabtibble-page-tallest(size.width, cells.lines))),
+        layout(size => {
+          if measure(stack(..line-words)).width > size.width + 0.01pt { block(height: 1000000000pt) } else {
+            block(height: tabtibble-page-tallest(size.width, cells.lines))
+          }
+        }),
       )),)
     },
     ..range(count).map(column => stack(
@@ -256,13 +264,18 @@
   if p.staged { tabtibble-page-try(m, p, form, area).fits } else { tabtibble-page-probe-fits(m, form, area) }
 }
 // Whether a form of a member, written in an area, has a column narrower than
-// the longest word of its values or header; `none` where its cells cannot be
-// read one by one.
+// the longest word of its values or header, or a heading line narrower than
+// its longest word; `none` where its cells cannot be read one by one.
 #let tabtibble-page-overruns(m, form, area) = {
   let p = tabtibble-page-prep(m, form)
   if not p.readable { return none }
   let widths = tabtibble-page-resolve(p.natural, area.width)
-  range(p.count).any(j => p.words.at(j) > widths.at(j) + 0.01pt)
+  let line-words = tabtibble-page-line-words(m, form)
+  let table-width = widths.sum(default: 0pt) - p.insets.x
+  (
+    range(p.count).any(j => p.words.at(j) > widths.at(j) + 0.01pt)
+      or (line-words.len() > 0 and measure(stack(..line-words)).width > table-width + 0.01pt)
+  )
 }
 // The decision for the tables of one wrapper, once for all of them, from
 // the page's settings and from measurement alone. `home` is the page as it
