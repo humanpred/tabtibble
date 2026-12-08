@@ -967,6 +967,82 @@ test_that("a table gives its marks room from one page width on, and compiles wit
   expect_identical(asked, spare > 0.01)
 })
 
+# A document's rule for the text of the column header's row, by the row's
+# number, as a document that sets its headers in another weight or size has
+# it.
+bold_header_row <- "#show table.cell.where(y: 0): set text(weight: \"bold\")"
+small_header_row <- "#show table.cell.where(y: 0): set text(size: 5pt)"
+
+test_that("a rule for the column header's row moves the width a table gives its marks room from as it moves the table's", {
+  skip_typst_compile_tests()
+  d <- subject_groups(c(10, 10))
+  # The column header's cell asks for the room, so the room is measured in
+  # the header's weight and size, and the cells under it in their own.
+  # * In bold the table with the room is 127.29pt wide, and the subject's
+  #   column 40pt without the room and 72pt with it: every repeat has its
+  #   mark.
+  # * At 5pt it is 88.807pt wide and the column 27pt or 41pt: the room asked
+  #   for is that of a mark at 5pt, a mark at the size of the rows' text does
+  #   not fit it, and no repeat has one. The header is lower, and a page
+  #   holds eight rows.
+  documents <- rbind(
+    data.frame(rule = bold_header_row, width = 127.29, column = 56, continued = "(continued)", rows = "7 7 6"),
+    data.frame(rule = small_header_row, width = 88.807, column = 34, continued = "", rows = "8 8 4")
+  )
+  # Well short of the room, across the 0.01pt it is asked from, and well
+  # past it.
+  spare <- c(-3, seq(-0.045, 0.055, by = 0.01), 3)
+  for (k in seq_len(nrow(documents))) {
+    asked <- logical(length(spare))
+    for (j in seq_along(spare)) {
+      page <- c(
+        sprintf("#set page(width: %.4fpt, height: 6.4cm, margin: 20pt)", documents$width[[k]] + 40 + spare[[j]]),
+        documents$rule[[k]]
+      )
+      pages <- compile_typst_table(d, "Subject", page = page)
+      asked[[j]] <- subject_column_width(word_places(pages)) > documents$column[[k]]
+      rows <- expect_topic_lines(pages, d, "Subject", continued = if (asked[[j]]) documents$continued[[k]] else "")
+      expect_identical(paste(rows, collapse = " "), documents$rows[[k]])
+    }
+    expect_identical(asked, spare > 0.01)
+  }
+})
+
+test_that("a rule for a row under the column header, by the row's number, costs a table at most its marks or its width", {
+  skip_typst_compile_tests()
+  # A note of one letter in the first row and of four words in the others.
+  d <- subject_groups(c(10, 10))
+  d <- cbind(d[c("Subject", "time")], note = c("n", rep("lorem ipsum dolor sit", 19)), d["id"])
+  unmarked <- d
+  attr(unmarked, "tabtibble_topic_continued") <- ""
+  # The cells of the rows under the column header are measured in the first
+  # of those rows, so in what a document sets for that row. With the room
+  # for its marks this table is 210.334pt wide, and 252.39pt where the notes
+  # are at 13pt; the page has 231.362pt for it, between the two.
+  page <- "#set page(width: 271.362pt, height: 6.4cm, margin: 20pt)"
+  # * Larger text in the first row: the notes are measured larger than they
+  #   are. The table has the room and does not ask for it: it is the table
+  #   without a mark.
+  first_row <- c(page, "#show table.cell.where(y: 1): set text(size: 13pt)")
+  pages <- compile_typst_table(d, "Subject", page = first_row)
+  expect_identical(word_places(pages), word_places(compile_typst_table(unmarked, "Subject", page = first_row)))
+  # * Larger text in a row further down: its note is measured smaller than
+  #   it is. The table asks for room it has not, and Typst narrows its
+  #   columns as it does those of any table wider than its place: a note
+  #   wraps that does not without the mark, and nothing is refused, lost or
+  #   outside the table's place.
+  fifth_row <- c(page, "#show table.cell.where(y: 5): set text(size: 13pt)")
+  pages <- compile_typst_table(d, "Subject", page = fifth_row)
+  expect_identical(unlist(lapply(pages, function(pg) pg$text[pg$text %in% d$id])), d$id)
+  expect_lte(max(vapply(pages, function(pg) max(pg$x + pg$width), numeric(1))), 251.362)
+  for (pg in pages) {
+    expect_no_overlap(pg)
+  }
+  note <- c("lorem", "ipsum", "dolor", "sit")
+  expect_identical(lines_with(compile_typst_table(unmarked, "Subject", page = fifth_row), note), 19L)
+  expect_identical(lines_with(pages, note), 20L)
+})
+
 test_that("a table is measured from its cells where it can be, and to the width of the whole table measured", {
   skip_typst_compile_tests()
   # A topic column as wide as its marked values.
@@ -992,4 +1068,24 @@ test_that("a table is measured from its cells where it can be, and to the width 
   d$time <- "#table.cell(inset: 20pt)[t]"
   attr(d, "tabtibble_typst_raw") <- "time"
   expect_table_width(d, "Subject", "135.79pt", from = "whole")
+})
+
+test_that("a table measured from its cells has its column header in the header's row, and the other cells under it", {
+  skip_typst_compile_tests()
+  # A document's rule for the column header's row is a rule for the header
+  # and for the room its cells ask for, and not for the cells of the rows
+  # under it: the table measured from its cells is as wide as the whole
+  # table measured, with a topic column (121.61pt without a rule) and with
+  # a heading line over two topic columns (195.9pt without one).
+  page <- "#set page(width: 14cm, height: 8cm, margin: 0.8cm)"
+  d <- subject_groups(c(10, 10))
+  expect_table_width(d, "Subject", "127.29pt", from = "cells", page = c(page, bold_header_row))
+  expect_table_width(d, "Subject", "88.81pt", from = "cells", page = c(page, small_header_row))
+  d <- part_treatment_subject()
+  attr(d, "tabtibble_topic_layout") <- c("header", "column", "column")
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  topics <- c("Part", "Treatment", "Subject")
+  expect_table_width(d, topics, "195.9pt", from = "cells")
+  expect_table_width(d, topics, "208.31pt", from = "cells", page = c(page, bold_header_row))
+  expect_table_width(d, topics, "133.68pt", from = "cells", page = c(page, small_header_row))
 })

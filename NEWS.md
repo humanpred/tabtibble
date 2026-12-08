@@ -32,7 +32,8 @@
   `tabtibble_topic_continued` attribute of a table gives another mark, or
   `""` for none. The mark costs a table nothing: with it every row is as
   tall, and every page holds the same rows, as without it, and no table is
-  refused because of it.
+  refused because of it (the third point below has the one exception to
+  the rows).
   * A repeat shows the mark only where that adds no line, which is where
     the mark fits on the last line of the repeated text. Elsewhere the
     repeat is the text alone. A topic value with nothing to show (missing
@@ -46,6 +47,17 @@
     as it is without a mark, and so is a table that gives a column a share
     of its width (a `tabtibble_widths` value such as `"40%"` or `"2fr"`).
     The room is given to all of a table's marks or to none.
+  * Whether a table has that room is judged with the column header in its
+    row, every heading line in the row of the first one, and every other
+    cell in the first row under the column header. A rule of the document
+    for the column header's row (`#show table.cell.where(y: 0): strong`)
+    is taken as it applies; a rule for a row further down by the row's
+    number is not. Where such a rule makes cells narrower than they would
+    be in the first row, a table with room can go without asking for it,
+    and its repeats have no mark. Where it makes them wider, a table can
+    ask for room it has not: Typst then narrows its columns as it does
+    those of any table wider than its place, and a cell can wrap that does
+    not without the mark. Nothing is refused or runs out of the table.
   * Topic columns and the mark cost compile time, and a table without them
     is the measure. Of a long listing, the table with its topic columns as
     columns takes about one and a half times as long to compile as the

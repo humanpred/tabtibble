@@ -256,6 +256,13 @@ word_places <- function(pages, drop = character(0)) {
   do.call(rbind, places)
 }
 
+# The number of lines of a compiled document that have any of `words`: a
+# text of these words that wraps has a line more.
+lines_with <- function(pages, words) {
+  places <- word_places(pages)
+  nrow(unique(places[places$text %in% words, c("page", "y")]))
+}
+
 # A document of one table with topic columns, with the table told which of
 # its rows start a page by the test and not by where its rows are: every
 # row (each cell that can show a repeat then shows it), or none.
@@ -302,8 +309,8 @@ pages_with <- function(pages, d) {
 # ("cells") or had to measure the table whole ("whole"): the source of a
 # table that asks for room for its marks, up to where the table is called,
 # and then both measures of the table it asks with.
-typst_width_check <- function(x, topic_cols) {
-  src <- typst_table_document(x, topic_cols)
+typst_width_check <- function(x, topic_cols, ...) {
+  src <- typst_table_document(x, topic_cols, ...)
   from <- which(src == "  let claim = tabtibble-topic-width(tabtibble-topic-table(")
   to <- which(src == "  )) + 0.01pt <= size.width")
   call <- grep("^#layout\\(size => ", src)
@@ -330,8 +337,8 @@ typst_width_check <- function(x, topic_cols) {
 # whole table measured, to be `width` as Typst prints a length (in points,
 # to the hundredth), and to have been measured `from` the table's "cells"
 # or from the "whole" table.
-expect_table_width <- function(x, topic_cols, width, from) {
-  compiled <- compile_typst(typst_width_check(x, topic_cols))
+expect_table_width <- function(x, topic_cols, width, from, ...) {
+  compiled <- compile_typst(typst_width_check(x, topic_cols, ...))
   expect_silent_typst_compile(compiled)
   # One line of three words, left to right.
   expect_identical(compiled$pages[[1]]$text[order(compiled$pages[[1]]$x)], c("width", width, from))
