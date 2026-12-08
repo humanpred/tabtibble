@@ -154,6 +154,27 @@ only the elements of its own rows: a table in a page header, a table in
 a cell of another, the same table printed twice, and other metadata with
 that label do not change what it repeats.
 
+A heading line repeated at the top of a page finds out that it is a
+repeat from a Typst state (\code{"tabtibble-topic-line-shown"}), which holds
+for each table being laid out the group of its line laid out last; a
+table is named there as its rows' markers name it, and removes its entry
+after its last row. So the heading lines of another table laid out in
+between, such as a table with heading lines in the page header or
+footer, do not change which of a table's lines have the mark.
+
+Two places a table with topic columns can be written in have limits of
+their own:
+\itemize{
+\item In a cell of another table's column of automatic width, a table's
+repeats have no mark: the cell has no width of its own for the table to
+ask room for its marks in, so the table asks for none (see above).
+\item In the page footer, a table with a topic column shown as a column is
+refused as having a value too tall for the page: the room for a value
+is measured from where its cell is down to the page's bottom margin,
+and the footer lies below that margin. Put the topic columns of a table
+in the footer in the heading line (\code{"header"}).
+}
+
 \code{"auto"}, for all the topic columns of a table at once, leaves the choice
 among those forms to the table, when it is compiled. Every topic column
 is a column where the table can be laid out that way; otherwise the
