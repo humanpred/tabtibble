@@ -1,4 +1,4 @@
-# tabtibble 0.0.2.9001
+# tabtibble 0.0.2.9002
 
 * The `"typst"` backend shows the topic columns of a table (`topic_cols`)
   in three forms, chosen with the `tabtibble_topic_layout` attribute of the
@@ -67,15 +67,17 @@
   shown as a space, as a run of spaces is; a blank line in a column name or
   in a topic value of a heading line used to stop the compile ("unclosed
   delimiter").
+
+# tabtibble 0.0.2.9001
+
 * The `"typst"` backend frames each table's data with a rule under the
   column header (repeated with the header on every page) and one at the end
   of the table. Attributes on a table adjust it further:
   `tabtibble_header_cols` (the number of leading columns that label their
   rows, separated from the rest by a vertical rule), `tabtibble_widths`
   (Typst column widths, such as `"auto"`, `"3cm"`, or `"2fr"`),
-  `tabtibble_topic_labels` (`TRUE` shows each topic value in a topic header
-  line as "<column name>: <value>"), and `tabtibble_typst_raw` (columns
-  whose cells
+  `tabtibble_topic_labels` (`TRUE` shows each topic header as
+  "<column name>: <value>"), and `tabtibble_typst_raw` (columns whose cells
   are Typst markup, such as `$r^2$`, written without escaping).
 * `knit_print()` now detects whether it is rendering under Quarto or plain
   R Markdown/knitr (`knitr::opts_knit$get("quarto.version")`, falling back
@@ -125,10 +127,10 @@
 * New `"typst"` backend, and a `topic_cols` column on `new_tab_tibble()`,
   reproduce LaTeX's TopicLongTable natively in Typst: a table sorted by one
   or more "topic" columns (for example subject, then analyte) prints each
-  topic value once for its group of rows, and the column header and current
-  topic values repeat at the top of each page the group continues onto
-  (verified against Typst 0.14.2 and 0.15.1; the layouts are described
-  above). `new_tab_tibble()` validates that `topic_cols` names real
+  topic value once, as a group header above its rows, and the column header
+  and current topic repeat at the top of each page the group continues onto
+  (Typst's own `table.header(level = ...)`, verified against the installed
+  Typst 0.14.2). `new_tab_tibble()` validates that `topic_cols` names real
   columns and that the table is already sorted by them. Column alignment
   defaults to right for numeric columns and left otherwise, overridable with
   a `tabtibble_align` attribute on the table. The other backends ignore
