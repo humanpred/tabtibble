@@ -1311,6 +1311,18 @@ resolve_typst_caption <- function(caption = NULL) {
 #' between, such as a table with heading lines in the page header or
 #' footer, do not change which of a table's lines have the mark.
 #'
+#' Two places a table with topic columns can be written in have limits of
+#' their own:
+#'
+#' * In a cell of another table's column of automatic width, a table's
+#'   repeats have no mark: the cell has no width of its own for the table to
+#'   ask room for its marks in, so the table asks for none (see above).
+#' * In the page footer, a table with a topic column shown as a column is
+#'   refused as having a value too tall for the page: the room for a value
+#'   is measured from where its cell is down to the page's bottom margin,
+#'   and the footer lies below that margin. Put the topic columns of a table
+#'   in the footer in the heading line (`"header"`).
+#'
 #' `"auto"`, for all the topic columns of a table at once, leaves the choice
 #' among those forms to the table, when it is compiled. Every topic column
 #' is a column where the table can be laid out that way; otherwise the
