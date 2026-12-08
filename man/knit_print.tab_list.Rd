@@ -56,7 +56,9 @@ the section on page orientation, and \code{typst_top_level}).}
 
 \item{typst_page_limit}{The wrap limit of \code{"auto"}: a single positive
 number, or \code{NULL} (the default) for the ratio of the heights of the
-text on the page as it is and on the page flipped.}
+text on the page as it is and on the page flipped. It applies only to
+tables that together are taller than one page (see the section on page
+orientation); to turn a shorter table, ask for \code{"landscape"}.}
 
 \item{typst_top_level}{\code{TRUE} (the default) when the tables are printed
 at the top level of the document; \code{FALSE} makes \code{typst_page} \code{"none"},
@@ -140,7 +142,15 @@ values or of its header, no heading line narrower than the longest
 word in it, and no topic value too tall for the page), and it is no
 more than \code{typst_page_limit} times as tall as it would be on the
 flipped page. A table that is not narrowed (nothing in it wraps)
-passes the last test without being measured.
+passes the last test without being measured. And where every table
+fits but one is over that limit, the tables still stay when together
+they are no taller than the home page's text: a table that fits
+one page is not turned for wrapping, as a turned page starts and ends
+its tables on pages of their own. "Together" is the tables' heights
+on the home page and what is written around them inside the wrapper
+(captions, \code{tab_suffix} text, the space between them), against the
+page's whole text height, wherever on a page the tables fall. The
+record says so (\code{one-page: true}).
 \item The flipped page, every topic column a column, where the table fits.
 \item The home page, with the fewest outer topic columns in the heading
 line with which every table fits (with a \code{tabtibble_topic_layout} of
@@ -227,7 +237,9 @@ column's name is.
 
 Each wrapper says what it decided, in one element of metadata that shows
 nothing (\verb{query(<tabtibble-page>)} in Typst): the layout asked for, the
-step taken, the orientation, and for each table its caption, its form and
+step taken, whether step 1 was taken by the one-page rule although a
+table was over the wrap limit (\code{one-page}), the orientation, and for each
+table its caption, its form and
 whether it overruns (only the last resort lets a column or a heading line
 overrun).
 
