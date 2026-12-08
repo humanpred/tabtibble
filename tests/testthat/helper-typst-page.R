@@ -8,9 +8,11 @@
 # @param asked,limit `tabtibble_page` and `tabtibble_page_limit`.
 # @param between Typst source lines written after each table, inside the
 #   wrapper (a footnote).
+# @param captioned Whether each table is in a figure with a caption; `FALSE`
+#   writes each table's slot alone in the wrapper's body.
 # @returns A character vector of Typst source lines.
 typst_page_document <- function(tables, topic_cols = NULL, page = "#set page(paper: \"us-letter\", margin: 1in)",
-                                asked = "auto", limit = NULL, between = character(0), size = "10pt") {
+                                asked = "auto", limit = NULL, between = character(0), size = "10pt", captioned = TRUE) {
   if (is.null(topic_cols)) topic_cols <- rep(list(character(0)), length(tables))
   captions <- sprintf("Table %d", seq_along(tables))
   parts <- lapply(seq_along(tables), function(i) .typst_table_parts(tables[[i]], topic_cols[[i]], captions[[i]]))
@@ -22,12 +24,16 @@ typst_page_document <- function(tables, topic_cols = NULL, page = "#set page(pap
     "",
     .typst_page_open(parts, as.list(sprintf("tbl-%d", seq_along(tables))), resolve_typst_page(asked), resolve_typst_page_limit(limit)),
     unlist(lapply(seq_along(tables), function(i) {
-      c(
-        sprintf("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [%s], [", captions[[i]]),
-        .typst_page_slot(i),
-        "])",
-        between
-      )
+      slot <- if (captioned) {
+        c(
+          sprintf("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [%s], [", captions[[i]]),
+          .typst_page_slot(i),
+          "])"
+        )
+      } else {
+        c("", .typst_page_slot(i), "")
+      }
+      c(slot, between)
     })),
     .typst_page_close(),
     "Text after the tables."

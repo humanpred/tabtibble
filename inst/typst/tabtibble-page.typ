@@ -301,14 +301,17 @@
 // table's height in its first form at the area's width, as the decision
 // measures it, and what the wrapper writes around the tables (their
 // captions, the text after each, the space between them), measured with
-// every table left out. Where the tables fall on a page does not enter.
+// every table replaced by a block of no height: a block, as the table is,
+// so that a figure keeps the gap between its body and its caption (an empty
+// figure body drops it) and the blocks keep their spacing. Where the tables
+// fall on a page does not enter.
 #let tabtibble-page-together(members, area, body) = {
   let tables = members.map(m => {
     let p = tabtibble-page-prep(m, m.first)
     tabtibble-page-try(m, p, m.first, area, height: true).height
   }).sum(default: 0pt)
   let around = measure(width: area.width, {
-    show <tabtibble-page-slot>: it => none
+    show <tabtibble-page-slot>: it => block(height: 0pt)
     body
   }).height
   tables + around

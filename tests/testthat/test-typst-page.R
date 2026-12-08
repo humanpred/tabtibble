@@ -736,20 +736,38 @@ long_note_table <- function(rows = 2, words = 60, tag = "n") {
   )
 }
 
-# What the tables of a wrapper take together on the home page, as the
-# decision measures it: the tables and what the wrapper writes around them.
-together_height <- function(tables, page) {
-  doc <- typst_page_document(tables, page = page, between = "#block[A footnote.]")
+# What the tables of a wrapper take on the home page, in points:
+# `together`, as the decision measures it (the tables and what the wrapper
+# writes around them); `tables`, the tables alone; and `real`, the wrapper's
+# body measured with every table written in its first form, the height the
+# decision stands for.
+page_heights <- function(tables, page, topic_cols = NULL, between = "#block[A footnote.]", captioned = TRUE) {
+  doc <- typst_page_document(tables, topic_cols, page = page, between = between, captioned = captioned)
   open <- which(startsWith(doc, "#tabtibble-page("))
   close <- max(which(doc == "]"))
   members <- sub(", asked.*$", "", sub("#tabtibble-page(", "", doc[open], fixed = TRUE))
   compiled <- compile_typst(c(
     doc[seq_len(open - 1)], "#let body = [", doc[(open + 1):close],
-    sprintf("#context [TOGETHER=#str(calc.round(tabtibble-page-together(%s, tabtibble-page-area(false), body).pt(), digits: 3))]", members)
+    sprintf("#let members = %s", members),
+    "#context {",
+    "  let area = tabtibble-page-area(false)",
+    "  let tables = members.map(m => tabtibble-page-try(m, tabtibble-page-prep(m, m.first), m.first, area, height: true).height).sum()",
+    "  let real = measure(width: area.width, {",
+    "    show <tabtibble-page-slot>: it => (members.at(it.value).write)((form: members.at(it.value).first, lenient: true))",
+    "    body",
+    "  }).height",
+    "  let pt(x) = str(calc.round(x.pt(), digits: 3))",
+    "  [TOGETHER=#pt(tabtibble-page-together(members, area, body)) TABLES=#pt(tables) REAL=#pt(real)]",
+    "}"
   ))
   expect_silent_typst_compile(compiled)
   words <- unlist(lapply(compiled$pages, function(p) p$text))
-  as.numeric(sub("^TOGETHER=", "", grep("^TOGETHER=", words, value = TRUE)))
+  value <- function(key) as.numeric(sub(paste0("^", key, "="), "", grep(paste0("^", key, "="), words, value = TRUE)))
+  list(together = value("TOGETHER"), tables = value("TABLES"), real = value("REAL"))
+}
+
+together_height <- function(tables, page) {
+  page_heights(tables, page)$together
 }
 
 test_that("tables no taller than one page together stay on the home page, whatever the wrap limit says", {
@@ -760,6 +778,8 @@ test_that("tables no taller than one page together stay on the home page, whatev
   expect_gt(ratio, 1.5)
   res <- compile_typst_pages(typst_page_document(list(d), page = page_letter, between = "#block[A footnote.]"))
   expect_identical(res$decisions[c("step", "orientation", "one_page")], data.frame(step = 1L, orientation = "portrait", one_page = TRUE), ignore_attr = TRUE)
+  # The tables, their caption and footnote and the text around them: one page.
+  expect_identical(length(res$pages), 1L)
   # Written as the table on the home page, word for word.
   alone <- compile_typst(c(
     page_letter, "#set text(size: 10pt)", "#show figure: set block(breakable: true)", "Text before the tables.", "",
@@ -778,6 +798,9 @@ test_that("tables no taller than one page together stay on the home page, whatev
   res <- compile_typst_pages(typst_page_document(list(long), page = page_letter))
   expect_identical(res$decisions[c("step", "orientation", "one_page")], data.frame(step = 2L, orientation = "landscape", one_page = FALSE), ignore_attr = TRUE)
   expect_true(all(table_landscape(res, long$id)))
+  # Turned: a portrait page with the text before, the turned pages, a
+  # portrait page with the text after.
+  expect_identical(res$landscape, c(FALSE, TRUE, TRUE, TRUE, FALSE))
 })
 
 test_that("the one-page rule compares the tables and what is written around them with the page's whole text height", {
@@ -825,4 +848,45 @@ test_that("the one-page rule does not keep a table that does not fit the page's 
   # not what keeps the table.
   res <- compile_typst_pages(typst_page_document(list(long_note_table()), page = c(page_letter, "#set page(flipped: true)")))
   expect_identical(res$decisions[c("step", "orientation", "one_page")], data.frame(step = 1L, orientation = "landscape", one_page = FALSE), ignore_attr = TRUE)
+})
+
+test_that("what the one-page rule counts is what the wrapper writes, measured with its tables in place", {
+  skip_typst_compile_tests()
+  # Known answer: the wrapper's body measured with every table written in
+  # its first form. Within 0.5pt (a table's rows measured one way and the
+  # other agree to rounding; a missing gap between a figure's body and its
+  # caption would be 6.5pt per table at 10pt).
+  topic <- long_note_table(rows = 3, tag = "t")
+  topic$Group <- rep(c("G1", "G2"), length.out = nrow(topic))
+  topic <- topic[order(topic$Group), c("Group", setdiff(names(topic), "Group"))]
+  attr(topic, "tabtibble_topic_layout") <- "auto"
+  cases <- list(
+    list(tables = list(long_note_table()), between = "#block[A footnote.]"),
+    list(tables = list(long_note_table(tag = "a"), long_note_table(tag = "b")), between = "#block[A footnote.]"),
+    list(tables = list(long_note_table(tag = "a"), long_note_table(tag = "b")), between = character(0)),
+    list(tables = list(long_note_table()), between = "#block[A footnote.]", captioned = FALSE),
+    list(tables = list(topic), topic_cols = list("Group"), between = "#block[A footnote.]")
+  )
+  for (cs in cases) {
+    h <- page_heights(
+      cs$tables, page_letter, topic_cols = cs$topic_cols, between = cs$between,
+      captioned = if (is.null(cs$captioned)) TRUE else cs$captioned
+    )
+    expect_lt(abs(h$together - h$real), 0.5)
+  }
+})
+
+test_that("the one-page rule counts what is written around the tables", {
+  skip_typst_compile_tests()
+  # The tables alone are under the page and, with long footnotes after
+  # each, over it: the wrap limit applies.
+  tables <- list(long_note_table(rows = 2, tag = "a"), long_note_table(rows = 2, tag = "b"))
+  footnote <- sprintf("#block[%s]", paste(rep("A long footnote that takes many lines.", 30), collapse = " "))
+  margin_y <- 72
+  h <- page_heights(tables, sprintf("#set page(width: 8.5in, height: 11in, margin: (x: 1in, y: %spt))", margin_y), between = footnote)
+  expect_gt(h$together - h$tables, 100)
+  page <- sprintf("#set page(width: 8.5in, height: %spt, margin: (x: 1in, y: %spt))", (h$tables + h$together) / 2 + 2 * margin_y, margin_y)
+  res <- compile_typst_pages(typst_page_document(tables, page = page, limit = 1.2, between = footnote))
+  expect_identical(res$decisions$step, c(2L, 2L))
+  expect_identical(res$decisions$one_page, c(FALSE, FALSE))
 })
