@@ -73,7 +73,8 @@ topic_segments <- function(pages, d, column_breaks = numeric(0)) {
 # * a topic column shown as a column has its value on the row that starts
 #   its group and on the first row of the page, and nowhere else; on the
 #   first row of the page it is followed by the mark, unless that row
-#   starts the group;
+#   starts the group or the value has nothing to show (a mark stands on its
+#   value's last line, and such a value has none);
 # * the topic columns in the heading line have one line above the row that
 #   starts their group and above the first row of the page, there followed
 #   by the mark, once, unless that row starts the group.
@@ -83,7 +84,8 @@ topic_segments <- function(pages, d, column_breaks = numeric(0)) {
 # @param topic_cols The topic columns, outer to inner.
 # @param heading How many of the outermost topic columns are in the heading
 #   line.
-# @param continued The continuation mark, `""` for none.
+# @param continued The continuation mark that the repeats show: `""` for a
+#   table without one, and for one whose repeats have no room for theirs.
 # @param labels Whether the heading line names each value's column.
 # @param column_breaks See `topic_segments()`.
 # @returns The number of rows on each page (or page column), invisibly.
@@ -112,7 +114,8 @@ expect_topic_lines <- function(pages, d, topic_cols, continued, heading = 0L, la
       line <- character(0)
       for (lvl in in_columns) {
         if (starts[i, lvl] || k == 1) {
-          line <- c(line, topic_words(topic_text(d, topic_cols[[lvl]], i)), if (!starts[i, lvl]) mark)
+          value <- topic_words(topic_text(d, topic_cols[[lvl]], i))
+          line <- c(line, value, if (!starts[i, lvl] && length(value) > 0) mark)
         }
       }
       for (col in data_cols) {
@@ -167,6 +170,7 @@ expect_topic_column_words <- function(pages, d, topic_cols, continued, bottom = 
       for (k in seq_along(segment$rows)) {
         i <- segment$rows[[k]]
         if (starts[i, lvl] || k == 1) {
+          # Every value of these tables has words to show.
           shown <- c(topic_words(topic_text(d, topic_cols[[lvl]], i)), if (!starts[i, lvl]) mark)
           # The value starts on its row's line.
           row_y <- words$y[words$text == d$id[[i]]]
@@ -234,4 +238,20 @@ heading_lines <- function(page, ids) {
   heights <- sort(unique(page$y))[-1]
   lines <- vapply(heights, function(y) line_text(page, y), character(1))
   lines[!vapply(heights, function(y) any(page$text[page$y == y] %in% ids), logical(1))]
+}
+
+# Where every word of a compiled document is: its page, and its place on it,
+# top to bottom and left to right.
+#
+# @param pages `pdftools::pdf_data()` of the PDF.
+# @param drop Words to leave out (a continuation mark, to compare a
+#   document with the one without marks).
+word_places <- function(pages, drop = character(0)) {
+  places <- lapply(seq_along(pages), function(p) {
+    page <- pages[[p]]
+    page <- page[order(page$y, page$x), ]
+    page <- page[!(page$text %in% drop), ]
+    data.frame(page = rep(p, nrow(page)), text = page$text, x = page$x, y = page$y)
+  })
+  do.call(rbind, places)
 }

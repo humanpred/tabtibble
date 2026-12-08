@@ -30,24 +30,30 @@
   Subject: S001 (continued)". The first one of a group has no mark, and a
   repeated heading line has it once, at its end. The
   `tabtibble_topic_continued` attribute of a table gives another mark, or
-  `""` for none. Every row that could show a repeat keeps the room its
-  marked value takes, on every page: a topic column is as wide as its
-  marked values need, and a page with a repeat is laid out like one
-  without. That room is taken whether or not anything is repeated, so the
-  mark has a cost also in a table of one page: a topic column with a group
-  of more than one row is as wide as its marked values.
+  `""` for none. The mark costs a table nothing: with it every row is as
+  tall, and every page holds the same rows, as without it, and no table is
+  refused because of it.
+  * A repeat shows the mark only where that adds no line, which is where
+    the mark fits on the last line of the repeated text. Elsewhere the
+    repeat is the text alone. A topic value with nothing to show (missing
+    or empty) has no line for a mark, and its repeat in a column is as
+    empty as it is.
+  * A table with room for its marks gives it to them: where the table is no
+    wider than the page also with each topic column as wide as its widest
+    marked value, and each heading line with the width of its marked text,
+    the columns get those widths, on every page, and every repeat has its
+    mark. A table that would have to narrow a column for that is laid out
+    as it is without a mark, and so is a table that gives a column a share
+    of its width (a `tabtibble_widths` value such as `"40%"` or `"2fr"`).
+    The room is given to all of a table's marks or to none.
 * A topic value shown in a column is kept in one piece on one page and is
-  not hyphenated. Where Typst has to narrow a topic column, its marked
-  values wrap between words and the rows are as tall as the wrapped marked
+  not hyphenated. Where Typst has to narrow a topic column, its values wrap
+  between words and the rows of a group are as tall as the group's wrapped
   value. A table whose topic value is taller than a page has room for, or
-  whose topic column is narrower than the longest word of its values or of
-  the mark, is refused with a Typst compile error, instead of being laid
-  out wrongly. The error names the table (by its caption) and the column,
-  says whether it is a value or the mark that does not fit, and says what
-  to do: a shorter mark or none (`tabtibble_topic_continued = ""`) when the
-  mark is in the way, which it can be in a table of one page too;
-  otherwise more width, shorter values, or topic columns in the heading
-  line.
+  whose topic column is narrower than the longest word of its values, is
+  refused with a Typst compile error, instead of being laid out wrongly.
+  The error names the table (by its caption) and the column, and says what
+  to do: more width, shorter values, or topic columns in the heading line.
 * A heading line writes a value with nothing to show as "(missing)" when it
   is missing and "(blank)" when it is empty ("Part: A, Subject:
   (missing)"). Before, the place was left empty (", c"), and a line of only
