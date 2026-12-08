@@ -140,10 +140,17 @@
 #
 # Typst repeats a `table.header` row as it is, so the row has to find out
 # for itself whether it is a repeat. Each heading line has the number of its
-# group, and a state holds the number of the line laid out last: a line that
-# finds its own number there is a repeat (`tabtibble-topic-line`). The state
-# is cleared before the table, so that a table's first line is never taken
-# for a repeat of a line of the table before it.
+# group, and a state holds, for each table being laid out, the number of its
+# line laid out last: a line that finds its own number there for its own
+# table is a repeat (`tabtibble-topic-line`). A table is named by the
+# location of the `context` it is called in (`id`, as its rows' markers
+# are; see `.typst_topic_column_defs()`), so the lines of another table laid
+# out in between (a table in the page header or footer, between the pages
+# of a long table) neither take a table's place in the state nor are taken
+# for its repeats. A table's first line finds no entry of its own, and the
+# table removes its entry after its last row (`.typst_topic_line_done()`),
+# so the state holds only the tables being laid out where it is read: one
+# entry for a table in the page header, however many pages it is on.
 #
 # As in a topic column, what a line shows cannot change the layout it was
 # decided from: a line has its text in the flow, with nothing else that
@@ -157,22 +164,31 @@
 # @keywords internal
 .typst_topic_line_defs <- function() {
   c(
-    "#let tabtibble-topic-line-shown = state(\"tabtibble-topic-line-shown\", none)",
+    "#let tabtibble-topic-line-shown = state(\"tabtibble-topic-line-shown\", ())",
     "#let tabtibble-topic-line-claim(group, body) = stack(body, context block(",
     "  width: measure(body + strong(tabtibble-topic-continued)).width,",
     "  height: 0pt,",
     "))",
-    "#let tabtibble-topic-line(group, body, claim: false) = {",
-    "  context if tabtibble-topic-line-shown.get() == group {",
+    "#let tabtibble-topic-line(id, group, body, claim: false) = {",
+    "  context if (id, group) in tabtibble-topic-line-shown.get() {",
     "    place(top + left, layout(size => if tabtibble-topic-room(size.width, body, strong(tabtibble-topic-continued)) {",
     "      pdf.artifact(hide(body) + strong(tabtibble-topic-continued))",
     "    }))",
     "  }",
-    "  tabtibble-topic-line-shown.update(group)",
+    "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id) + ((id, group),))",
     "  if claim { tabtibble-topic-line-claim(group, body) } else { body }",
-    "}",
-    "#tabtibble-topic-line-shown.update(none)"
+    "}"
   )
+}
+
+# The Typst source, in a table's call, that removes the table's entry from
+# the state of its heading lines after its last row (see
+# `.typst_topic_line_defs()`).
+#
+# @returns One line of Typst source.
+# @keywords internal
+.typst_topic_line_done <- function() {
+  "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))"
 }
 
 # The Typst functions behind a topic column shown as a column, written
@@ -467,11 +483,14 @@
 # call of the table's function (see `.typst_topic_builder()`) with what it
 # has to be told first.
 #
-# * A table with a topic column shown as a column is called in a `context`.
-#   Its location is the table's name (`id`), which every topic cell is
-#   given for its row's marker, and it is where the rows that start a page
-#   are found (`tabtibble-topic-starts`, for as many rows as the table has)
-#   and given to the cells that can show a repeat.
+# * A table with a topic column shown as a column, or with heading lines
+#   that have a mark, is called in a `context`. Its location is the table's
+#   name (`id`), which every topic cell is given for its row's marker and
+#   every heading line for its entry in the lines' state (removed again
+#   after the table, see `.typst_topic_line_defs()`). With a topic column,
+#   the context is where the rows that start a page are found
+#   (`tabtibble-topic-starts`, for as many rows as the table has) and given
+#   to the cells that can show a repeat.
 # * A table that asks for room for its marks is called twice. The first call
 #   is only measured for the width it has when nothing narrows it
 #   (`tabtibble-topic-width`, see `.typst_topic_width_defs()`), with
@@ -516,16 +535,19 @@
     if (!marked_lines) {
       "tabtibble-topic-plain"
     } else if (asks) {
-      "tabtibble-topic-line.with(claim: claim)"
+      "tabtibble-topic-line.with(id, claim: claim)"
     } else {
-      "tabtibble-topic-line"
+      "tabtibble-topic-line.with(id)"
     }
   )
-  around <- if (asks && columns) {
+  # The table is named by the location of its context where its topic
+  # cells or its marked heading lines need the name.
+  named <- columns || marked_lines
+  around <- if (asks && named) {
     c("#layout(size => context {", "})")
   } else if (asks) {
     c("#layout(size => {", "})")
-  } else if (columns) {
+  } else if (named) {
     c("#context {", "}")
   } else {
     c("#{", "}")
@@ -540,12 +562,14 @@
         "  )) + 0.01pt <= size.width"
       )
     },
-    if (columns) c("  let id = here()", sprintf("  let starts = tabtibble-topic-starts(id, %d)", rows)),
+    if (named) "  let id = here()",
+    if (columns) sprintf("  let starts = tabtibble-topic-starts(id, %d)", rows),
     .typst_topic_record(as.character(form), asked, caption),
     "  tabtibble-topic-table(",
     sprintf("    %d,", form),
     paste0("    ", written, ","),
     "  )",
+    if (marked_lines) .typst_topic_line_done(),
     around[[2]]
   )
 }
@@ -699,9 +723,10 @@
     sprintf("    tabtibble-topic-head%s,", if (asks) ".with(claim: claim)" else ""),
     sprintf(
       "    %s,",
-      if (!marked_lines) "tabtibble-topic-plain" else if (asks) "tabtibble-topic-line.with(claim: claim)" else "tabtibble-topic-line"
+      if (!marked_lines) "tabtibble-topic-plain" else if (asks) "tabtibble-topic-line.with(id, claim: claim)" else "tabtibble-topic-line.with(id)"
     ),
     "  )",
+    if (marked_lines) .typst_topic_line_done(),
     "})"
   )
 }
@@ -1277,6 +1302,14 @@ resolve_typst_caption <- function(caption = NULL) {
 #' only the elements of its own rows: a table in a page header, a table in
 #' a cell of another, the same table printed twice, and other metadata with
 #' that label do not change what it repeats.
+#'
+#' A heading line repeated at the top of a page finds out that it is a
+#' repeat from a Typst state (`"tabtibble-topic-line-shown"`), which holds
+#' for each table being laid out the group of its line laid out last; a
+#' table is named there as its rows' markers name it, and removes its entry
+#' after its last row. So the heading lines of another table laid out in
+#' between, such as a table with heading lines in the page header or
+#' footer, do not change which of a table's lines have the mark.
 #'
 #' `"auto"`, for all the topic columns of a table at once, leaves the choice
 #' among those forms to the table, when it is compiled. Every topic column

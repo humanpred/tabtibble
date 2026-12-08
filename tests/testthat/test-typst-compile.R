@@ -962,6 +962,41 @@ test_that("a table over pages repeats its own values under a table in the page h
   }
 })
 
+test_that("a heading line is marked as a repeat of its own table's line, with heading-line tables in the page header and footer", {
+  skip_typst_compile_tests()
+  # The tables of the page header and footer are written again on every
+  # page, so their heading lines lie among the body table's in the order of
+  # the document. The body's line repeated at the top of a page has the mark
+  # exactly where its group began on an earlier page; theirs never have it.
+  top <- data.frame(Site = "Top", hx = c("u", "v"), id = c("h1", "h2"))
+  bottom <- data.frame(Site = "Bottom", fx = c("u", "v"), id = c("f1", "f2"))
+  d <- data.frame(Group = rep(c("B1", "B2", "B3"), each = 14), x = sprintf("x%d", 1:42), id = sprintf("r%03d", 1:42))
+  for (tbl in c("top", "bottom", "d")) {
+    one <- get(tbl)
+    attr(one, "tabtibble_topic_layout") <- "header"
+    assign(tbl, one)
+  }
+  page <- c(
+    "#set page(width: 10cm, height: 10cm, margin: (x: 0.8cm, y: 2.6cm), header: [",
+    typst_table_source(top, "Site"), "], footer: [", typst_table_source(bottom, "Site"), "])"
+  )
+  pages <- compile_typst_table(d, "Group", page = page)
+  expect_gt(length(pages), 3L)
+  first_of_group <- d$id[!duplicated(d$Group)]
+  for (p in seq_along(pages)) {
+    lines <- vapply(sort(unique(pages[[p]]$y)), function(y) line_text(pages[[p]], y), character(1))
+    expect_identical(lines[grepl("^(Top|Bottom)", lines)], c("Top", "Bottom"))
+    rows <- pages[[p]][pages[[p]]$text %in% d$id, ]
+    top_row <- rows$text[which.min(rows$y)]
+    continuing <- !(top_row %in% first_of_group)
+    expected <- c(
+      if (continuing) paste(d$Group[d$id == top_row], "(continued)"),
+      d$Group[d$id %in% intersect(rows$text, first_of_group)]
+    )
+    expect_identical(lines[grepl("^B[0-9]", lines)], expected)
+  }
+})
+
 test_that("a table reads its own rows' markers, and nothing else that has their label", {
   skip_typst_compile_tests()
   # A raw column whose every cell holds metadata with the label of the

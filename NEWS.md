@@ -57,6 +57,15 @@
   bytes), about a sixth shorter with the outer topic columns in the
   heading line and the others as columns, and about an eighth longer with
   every topic column in the heading line (237,374 to 266,451 bytes).
+* A heading line repeated at the top of a page has its continuation mark
+  where its own table's group continues, also with a table with heading
+  lines in the page header or footer. Before, all tables shared the one
+  record of the line laid out last, so such a table, laid out again on
+  every page, could take the mark from a repeat of the table under it or
+  give it one that was not its own. Each table now keeps its own entry,
+  named as its rows' markers are, and removes it after its last row, so
+  the record holds only the tables being laid out (one entry for a table
+  in the page header, however many pages it is on).
 
 # tabtibble 0.0.2.9002
 

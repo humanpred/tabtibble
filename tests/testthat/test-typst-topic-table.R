@@ -127,22 +127,26 @@ test_that("the Typst functions of the heading line's mark are exactly these", {
   expect_identical(
     .typst_topic_line_defs(),
     c(
-      "#let tabtibble-topic-line-shown = state(\"tabtibble-topic-line-shown\", none)",
+      "#let tabtibble-topic-line-shown = state(\"tabtibble-topic-line-shown\", ())",
       "#let tabtibble-topic-line-claim(group, body) = stack(body, context block(",
       "  width: measure(body + strong(tabtibble-topic-continued)).width,",
       "  height: 0pt,",
       "))",
-      "#let tabtibble-topic-line(group, body, claim: false) = {",
-      "  context if tabtibble-topic-line-shown.get() == group {",
+      "#let tabtibble-topic-line(id, group, body, claim: false) = {",
+      "  context if (id, group) in tabtibble-topic-line-shown.get() {",
       "    place(top + left, layout(size => if tabtibble-topic-room(size.width, body, strong(tabtibble-topic-continued)) {",
       "      pdf.artifact(hide(body) + strong(tabtibble-topic-continued))",
       "    }))",
       "  }",
-      "  tabtibble-topic-line-shown.update(group)",
+      "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id) + ((id, group),))",
       "  if claim { tabtibble-topic-line-claim(group, body) } else { body }",
-      "}",
-      "#tabtibble-topic-line-shown.update(none)"
+      "}"
     )
+  )
+  # The table removes its own entry after its last row.
+  expect_identical(
+    .typst_topic_line_done(),
+    "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))"
   )
 })
 
@@ -278,8 +282,9 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
       "    tabtibble-topic-first.with(id, 2),",
       "    tabtibble-topic-more.with(id, starts, 2),",
       "    tabtibble-topic-head.with(claim: claim),",
-      "    tabtibble-topic-line.with(claim: claim),",
+      "    tabtibble-topic-line.with(id, claim: claim),",
       "  )",
+      "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
       "})"
     )
   )
@@ -302,12 +307,12 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
       "}"
     )
   )
-  # Every topic column in the heading line: no rows to be told about, so
-  # nothing reads where anything is.
+  # Every topic column in the heading line: no rows to be told about. The
+  # context names the table for its marked lines' entry in their state.
   expect_identical(
     .typst_topic_call(2L, 2L, marked_lines = TRUE, asks = TRUE, rows = 7L, asked = c("header", "header")),
     c(
-      "#layout(size => {",
+      "#layout(size => context {",
       "  let claim = tabtibble-topic-width(tabtibble-topic-table(",
       "    2,",
       "    tabtibble-topic-plain,",
@@ -315,14 +320,16 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
       "    tabtibble-topic-plain,",
       "    tabtibble-topic-line-claim,",
       "  )) + 0.01pt <= size.width",
+      "  let id = here()",
       "  [#metadata((caption: none, asked: (\"header\", \"header\",), heading: tabtibble-topic-names.slice(0, 2), columns: tabtibble-topic-names.slice(2)))<tabtibble-topic-form>]",
       "  tabtibble-topic-table(",
       "    2,",
       "    tabtibble-topic-plain,",
       "    tabtibble-topic-plain,",
       "    tabtibble-topic-plain,",
-      "    tabtibble-topic-line.with(claim: claim),",
+      "    tabtibble-topic-line.with(id, claim: claim),",
       "  )",
+      "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
       "})"
     )
   )
@@ -343,14 +350,20 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
     )
   )
   expect_identical(
-    .typst_topic_call(2L, 2L, marked_lines = TRUE, asks = FALSE, rows = 7L, asked = c("header", "header"))[3:8],
+    .typst_topic_call(2L, 2L, marked_lines = TRUE, asks = FALSE, rows = 7L, asked = c("header", "header")),
     c(
+      "#context {",
+      "  let id = here()",
+      "  [#metadata((caption: none, asked: (\"header\", \"header\",), heading: tabtibble-topic-names.slice(0, 2), columns: tabtibble-topic-names.slice(2)))<tabtibble-topic-form>]",
       "  tabtibble-topic-table(",
       "    2,",
       "    tabtibble-topic-plain,",
       "    tabtibble-topic-plain,",
       "    tabtibble-topic-plain,",
-      "    tabtibble-topic-line,"
+      "    tabtibble-topic-line.with(id),",
+      "  )",
+      "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
+      "}"
     )
   )
 })
@@ -974,8 +987,9 @@ test_that("the call of an \"auto\" table finds its form first, and then tells, m
       "    tabtibble-topic-first.with(id, form + 1),",
       "    tabtibble-topic-more.with(id, starts, form + 1),",
       "    tabtibble-topic-head.with(claim: claim),",
-      "    tabtibble-topic-line.with(claim: claim),",
+      "    tabtibble-topic-line.with(id, claim: claim),",
       "  )",
+      "  tabtibble-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
       "})"
     )
   )
