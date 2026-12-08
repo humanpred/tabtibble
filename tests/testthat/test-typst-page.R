@@ -373,6 +373,27 @@ test_that("a raw cell that only styles itself is read as its body", {
   expect_identical(res$decisions[c("step", "orientation")], data.frame(step = 1L, orientation = "portrait"), ignore_attr = TRUE)
 })
 
+test_that("a page of automatic size is never turned, and a table on it is never refused", {
+  skip_typst_compile_tests()
+  heading <- page_fixture("heading")
+  plain <- page_fixture("numbers")$d
+  cases <- list(
+    # a fixed width: the widths are checked, nothing is too tall
+    list(page = "#set page(width: 9in, height: auto, margin: 1in)", step = 3L, forms = c(1L, 0L)),
+    list(page = "#set page(width: 4in, height: auto, margin: 0.5in)", step = 5L, forms = c(1L, 0L)),
+    # no width: nothing is too wide
+    list(page = "#set page(width: auto, height: 8in, margin: 1in)", step = 1L, forms = c(0L, 0L)),
+    list(page = "#set page(width: auto, height: auto, margin: 1in)", step = 1L, forms = c(0L, 0L))
+  )
+  for (cs in cases) {
+    res <- compile_typst_pages(typst_page_document(list(heading$d, plain), list(heading$topics, character(0)), page = cs$page))
+    expect_identical(res$decisions$step, rep(cs$step, 2), label = cs$page)
+    expect_identical(res$decisions$orientation, rep("auto", 2))
+    expect_identical(res$decisions$form, cs$forms)
+    expect_true(all(c(heading$d$id, plain$id) %in% unlist(lapply(res$pages, function(p) p$text))))
+  }
+})
+
 test_that("the wrap limit compares the table's height at the portrait and at the landscape width", {
   skip_typst_compile_tests()
   d <- notes_table(share = 3, words = 30)

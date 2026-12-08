@@ -3,22 +3,33 @@
     let other = if name == "left" { "inside" } else if name == "right" { "outside" } else { none }
     margin = margin.at(name, default: if other == none { auto } else { margin.at(other, default: auto) })
   }
-  if margin == auto { margin = 2.5 / 21 * calc.min(width, height) }
+  if margin == auto {
+    let known = (width, height).filter(side => side != auto)
+    margin = if known.len() == 0 { 0pt } else { 2.5 / 21 * calc.min(..known) }
+  }
   let margin = 0% + margin
-  margin.ratio * (if name in ("left", "right") { width } else { height }) + margin.length.to-absolute()
+  let of = if name in ("left", "right") { width } else { height }
+  margin.ratio * (if of == auto { 0pt } else { of }) + margin.length.to-absolute()
 }
+// The text area (of one page column) of the page as it is set (flip: false)
+// or turned (flip: true). A side of automatic size is `none`: the page grows
+// with its content that way, so nothing is too wide (width) or too tall
+// (height) for it.
 #let tabtibble-page-area(flip) = {
   let flipped = page.flipped != flip
   let (width, height) = if flipped { (page.height, page.width) } else { (page.width, page.height) }
-  if width == auto or height == auto { return none }
-  let w = width - tabtibble-page-side(page.margin, "left", width, height) - tabtibble-page-side(page.margin, "right", width, height)
-  let h = height - tabtibble-page-side(page.margin, "top", width, height) - tabtibble-page-side(page.margin, "bottom", width, height)
+  let w = if width == auto { none } else {
+    width - tabtibble-page-side(page.margin, "left", width, height) - tabtibble-page-side(page.margin, "right", width, height)
+  }
+  let h = if height == auto { none } else {
+    height - tabtibble-page-side(page.margin, "top", width, height) - tabtibble-page-side(page.margin, "bottom", width, height)
+  }
   let n = page.columns
-  if n > 1 {
+  if n > 1 and w != none {
     let gutter = 0% + columns.gutter
     w = (w - (n - 1) * (gutter.ratio * w + gutter.length.to-absolute())) / n
   }
-  (width: w, height: h, landscape: width > height)
+  (width: w, height: h, landscape: width != auto and height != auto and width > height)
 }
 // A cell's own settings that do not change its size: a cell with only these
 // is measured as its body.
@@ -60,14 +71,25 @@
   (head: head, heads: heads, columns: columns, lines: lines, count: count)
 }
 #let tabtibble-page-tallest(width, bodies) = calc.max(0pt, ..bodies.map(body => measure(width: width, body).height))
-#let tabtibble-page-words(m, form, column) = {
-  let topics = m.topics - form
-  if column < topics { m.topic-words.at(form + column) } else { m.data-words.at(column - topics) }
-}
 #let tabtibble-page-unhyphenated(values) = values.map(value => {
   set text(hyphenate: false)
   value
 })
+#let tabtibble-page-words(m, form, column) = {
+  let topics = m.topics - form
+  if column < topics { m.topic-words.at(form + column) } else { m.data-words.at(column - topics) }
+}
+#let tabtibble-page-insets() = {
+  let inset = table.inset
+  let get(key, fallback) = {
+    if type(inset) != dictionary { return inset }
+    inset.at(key, default: inset.at(fallback, default: inset.at("rest", default: none)))
+  }
+  let sides = (get("left", "x"), get("right", "x"), get("top", "y"), get("bottom", "y"))
+  if sides.any(side => side == none or type(side) not in (length, relative) or (0% + side).ratio != 0%) { return none }
+  let (l, r, t, b) = sides.map(side => (0% + side).length.to-absolute())
+  (x: l + r, y: t + b)
+}
 // A form fits an area when no column is narrower than the longest word of
 // its values and no topic value, under the column header and the tallest
 // heading line, is taller than the area: measured on a probe of the form's
@@ -101,23 +123,15 @@
       }),
     )),
   )
-  measure(width: area.width, probe).height <= area.height + 0.01pt
-}
-#let tabtibble-page-insets() = {
-  let inset = table.inset
-  let get(key, fallback) = {
-    if type(inset) != dictionary { return inset }
-    inset.at(key, default: inset.at(fallback, default: inset.at("rest", default: none)))
-  }
-  let sides = (get("left", "x"), get("right", "x"), get("top", "y"), get("bottom", "y"))
-  if sides.any(side => side == none or type(side) not in (length, relative) or (0% + side).ratio != 0%) { return none }
-  let (l, r, t, b) = sides.map(side => (0% + side).length.to-absolute())
-  (x: l + r, y: t + b)
+  let tall = if area.width == none { measure(probe).height } else { measure(width: area.width, probe).height }
+  if area.height == none { tall < 100000000pt } else { tall <= area.height + 0.01pt }
 }
 // The widths Typst gives automatic columns in an available width: each
 // column as wide as its widest cell, and where they are wider than the
 // width together, every column wider than a fair share cut to that share.
+// Without a width (a page of automatic width), each column its own.
 #let tabtibble-page-resolve(natural, available) = {
+  if available == none { return natural }
   let natural = natural.map(w => calc.min(w, available))
   let fair = -1000000pt
   let last = fair
@@ -173,6 +187,7 @@
   ..p.cells.head,
   ..range(p.rows).map(i => range(p.count).map(j => p.cells.columns.at(j).at(i))).flatten(),
 )
+#let tabtibble-page-measure(width, body) = if width == none { measure(body) } else { measure(width: width, body) }
 // The table's height at resolved widths. Where one column wraps and every
 // other column's cells are one line, a row is as tall as its wrapping cell,
 // or one line where that cell is empty and the row has another, plus the
@@ -182,9 +197,9 @@
   let wrapping = range(p.count).filter(j => widths.at(j) < p.natural.at(j) - 0.01pt)
   let rest = range(p.count).filter(j => j not in wrapping)
   if wrapping.len() != 1 or not rest.all(j => p.single.at(j)) {
-    return measure(width: width, tabtibble-page-fixed(p, widths)).height
+    return tabtibble-page-measure(width, tabtibble-page-fixed(p, widths)).height
   }
-  let header = measure(width: width, table(columns: widths, ..p.cells.head)).height
+  let header = tabtibble-page-measure(width, table(columns: widths, ..p.cells.head)).height
   let j = wrapping.first()
   let stacked = measure(width: widths.at(j) - p.insets.x, stack(..p.cells.columns.at(j))).height
   let lines = range(p.rows).filter(i => not p.filled.at(j).at(i) and rest.any(k => p.filled.at(k).at(i))).len()
@@ -196,12 +211,15 @@
 #let tabtibble-page-try(m, p, form, area, height: false) = {
   if not p.staged {
     let fits = tabtibble-page-probe-fits(m, form, area)
-    return (fits: fits, wraps: true, widths: none, height: if fits or height { measure(width: area.width, p.whole).height })
+    return (
+      fits: fits, wraps: true, widths: none,
+      height: if fits or height { tabtibble-page-measure(area.width, p.whole).height },
+    )
   }
   let widths = tabtibble-page-resolve(p.natural, area.width)
   let fits = range(p.count).all(j => p.words.at(j) <= widths.at(j) + 0.01pt)
-  if fits and m.topics - form > 0 {
-    let header = measure(width: area.width, table(columns: widths, ..p.cells.head)).height
+  if fits and m.topics - form > 0 and area.height != none {
+    let header = tabtibble-page-measure(area.width, table(columns: widths, ..p.cells.head)).height
     fits = range(m.topics - form).all(j => {
       let tallest = tabtibble-page-tallest(widths.at(j) - p.insets.x, tabtibble-page-unhyphenated(m.topic-values.at(form + j)))
       header + tallest + p.insets.y <= area.height + 0.01pt
@@ -214,19 +232,31 @@
   let p = tabtibble-page-prep(m, form)
   if p.staged { tabtibble-page-try(m, p, form, area).fits } else { tabtibble-page-probe-fits(m, form, area) }
 }
+// Whether a form of a member, written in an area, has a column narrower than
+// the longest word of its values; `none` where its cells cannot be read one
+// by one.
+#let tabtibble-page-overruns(m, form, area) = {
+  let p = tabtibble-page-prep(m, form)
+  if not p.readable { return none }
+  let widths = tabtibble-page-resolve(p.natural, area.width)
+  range(p.count).any(j => p.words.at(j) > widths.at(j) + 0.01pt)
+}
 // The decision for the tables of one wrapper, once for all of them, from
 // the page's settings and from measurement alone. `home` is the page as it
-// is set where the wrapper is, `other` the page flipped; a table goes on the
-// other page only where that is wider.
+// is set where the wrapper is, `other` the page turned; a table goes on the
+// other page only where that is wider, and a page of automatic size in
+// either direction is never turned.
 //
 // "auto": 1. every member on the home page in its first form, fitting, and
 // no more than `limit` times as tall as on the other page (a member that
-// does not wrap passes); 2. the other page, first form, fitting; 3. the home
-// page, the first later form every member fits; 4. the same on the other
-// page; 5. the last resort: the wider page, every member in its last form,
-// written so that nothing refuses it, what overruns overrunning.
-// "portrait" or "landscape": the page of that orientation, the first form
-// every member fits there, or the last resort on that page.
+// does not wrap passes, and so does every member where the page cannot be
+// turned); 2. the other page, first form, fitting; 3. the home page, the
+// first later form every member fits; 4. the same on the other page; 5. the
+// last resort: the wider page, every member in its last form, written so
+// that nothing refuses it, what overruns overrunning.
+// "portrait" or "landscape": the page of that orientation where it can be
+// had (otherwise the home page), the first form every member fits there, or
+// the last resort on that page.
 #let tabtibble-page-decide(members, asked: "auto", limit: auto) = {
   let home = tabtibble-page-area(false)
   let other = tabtibble-page-area(true)
@@ -236,15 +266,15 @@
   let result(step, flip, k, lenient: false) = (
     step: step, flip: flip, forms: if lenient { members.map(m => m.last) } else { forms(k) }, lenient: lenient,
   )
-  if home == none { return (..result(1, false, 0), limit: none) }
-  let can-flip = other.width > home.width + 0.01pt
+  let sized = home.width != none and home.height != none
+  let can-flip = sized and other.width > home.width + 0.01pt
   if asked != "auto" {
-    let flip = other.landscape == (asked == "landscape") and other.landscape != home.landscape
+    let flip = sized and other.landscape == (asked == "landscape") and other.landscape != home.landscape
     let area = if flip { other } else { home }
     let landscape = area.landscape
     for k in range(steps + 1) {
       if all-fit(k, area) {
-        return (..result(if k == 0 { if landscape { 2 } else { 1 } } else { if landscape { 4 } else { 3 } }, flip, k), limit: none)
+        return (..result(if k == 0 { if flip { 2 } else { 1 } } else { if flip { 4 } else { 3 } }, flip, k), limit: none)
       }
     }
     return (..result(5, flip, 0, lenient: true), limit: none)
@@ -274,27 +304,21 @@
 }
 // What a wrapper decided, in one element of metadata that shows nothing
 // (`<tabtibble-page>`): the layout asked for, the step taken, the
-// orientation of the pages the tables are on, and for each table its
-// caption, its form and whether a column of it is narrower than the longest
-// word of its values (which only the last resort allows; `none` where the
-// table cannot be read cell by cell).
+// orientation of the pages the tables are on (`none` on a page of automatic
+// size), and for each table its caption, its form and whether it overruns
+// (which only the last resort allows; `none` where the table cannot be read
+// cell by cell).
 #let tabtibble-page-record(members, decision, asked) = {
   let area = tabtibble-page-area(decision.flip)
   (
     asked: asked,
     step: decision.step,
-    orientation: if area == none { none } else if area.landscape { "landscape" } else { "portrait" },
-    tables: members.zip(decision.forms).map(((m, form)) => {
-      let overruns = false
-      if decision.lenient and area != none {
-        let p = tabtibble-page-prep(m, form)
-        overruns = if p.readable {
-          let widths = tabtibble-page-resolve(p.natural, area.width)
-          range(p.count).any(j => p.words.at(j) > widths.at(j) + 0.01pt)
-        }
-      }
-      (caption: m.caption, form: form, overruns: overruns)
-    }),
+    orientation: if area.width == none or area.height == none { "auto" } else if area.landscape { "landscape" } else { "portrait" },
+    tables: members.zip(decision.forms).map(((m, form)) => (
+      caption: m.caption,
+      form: form,
+      overruns: if decision.lenient { tabtibble-page-overruns(m, form, area) } else { false },
+    )),
   )
 }
 #let tabtibble-page(members, asked: "auto", limit: auto, body) = context {
