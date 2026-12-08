@@ -239,9 +239,8 @@ Each wrapper says what it decided, in one element of metadata that shows
 nothing (\verb{query(<tabtibble-page>)} in Typst): the layout asked for, the
 step taken, whether step 1 was taken by the one-page rule although a
 table was over the wrap limit (\code{one-page}), the orientation, and for each
-table its caption, its form and
-whether it overruns (only the last resort lets a column or a heading line
-overrun).
+table its caption, its form and whether it overruns (only the last resort
+lets a column or a heading line overrun).
 
 What stays as it is, or cannot be done:
 \itemize{
