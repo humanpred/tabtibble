@@ -327,38 +327,50 @@ test_that("the heights and fits the decision is made from are those of the whole
   }
 })
 
-test_that("a table the decision cannot read cell by cell is measured whole", {
+test_that("a table the decision cannot work out from its cells is measured whole, and decided as it fits", {
   skip_typst_compile_tests()
-  d <- notes_table(share = 2, words = 30)
-  widths <- d
-  attr(widths, "tabtibble_widths") <- c(Subject = "auto", a = "2cm", b = "auto", note = "auto", id = "auto")
-  raw <- d
-  raw$a <- sprintf("#table.cell(fill: none)[%d]", raw$a)
-  attr(raw, "tabtibble_typst_raw") <- "a"
-  cases <- list(
-    widths = list(tables = list(widths), page = page_letter),
-    gutter = list(tables = list(d), page = c(page_letter, "#set table(column-gutter: 4pt)")),
-    inset = list(tables = list(d), page = c(page_letter, "#set table(inset: (x: 3pt, top: 1pt, bottom: 5pt))")),
-    raw = list(tables = list(raw), page = page_letter)
-  )
-  for (nm in names(cases)) {
-    cs <- cases[[nm]]
-    m <- measured(cs$tables, list(character(0)), cs$page)
-    if (nm == "inset") {
-      # A dictionary of lengths is read; it is staged and exact.
-      expect_true(all(m$staged))
-      expect_identical(m$height, m$whole)
-    } else {
-      expect_false(any(m$staged), label = nm)
-    }
-    expect_identical(m$fits, m$probe)
-    # And the decision taken is the one the whole measure gives: the
-    # document compiles silently with the table on pages of one orientation.
-    res <- compile_typst_pages(typst_page_document(cs$tables, list(character(0)), page = cs$page))
-    on <- table_landscape(res, d$id)
-    expect_true(length(on) > 0 && length(unique(on)) == 1)
-    expect_identical(on[[1]], res$decisions$orientation == "landscape")
+  small <- data.frame(kk = sprintf("k%d", 1:4), v = 1:4, id = sprintf("r%d", 1:4))
+  numbers <- page_fixture("numbers")$d
+  with_widths <- function(d) {
+    attr(d, "tabtibble_widths") <- c("2cm", rep("auto", ncol(d) - 1))
+    d
   }
+  geometric <- small
+  geometric$kk <- sprintf("#table.cell(inset: 2pt)[k%d]", 1:4)
+  attr(geometric, "tabtibble_typst_raw") <- "kk"
+  cases <- list(
+    # a width given: the cells are read, the widths not worked out here
+    list(d = with_widths(small), page = page_letter, staged = FALSE, step = 1L, orientation = "portrait"),
+    list(d = with_widths(numbers), page = page_letter, staged = FALSE, step = 2L, orientation = "landscape"),
+    # a column gutter of the document
+    list(d = small, page = c(page_letter, "#set table(column-gutter: 4pt)"), staged = FALSE, step = 1L, orientation = "portrait"),
+    list(d = numbers, page = c(page_letter, "#set table(column-gutter: 4pt)"), staged = FALSE, step = 2L, orientation = "landscape"),
+    # insets of the document given by side: read, worked out and exact
+    list(d = small, page = c(page_letter, "#set table(inset: (x: 3pt, top: 1pt, bottom: 5pt))"), staged = TRUE, step = 1L, orientation = "portrait"),
+    # a raw cell with an inset of its own cannot be read: nothing of it can
+    # be checked, and it stays on the home page, measured whole
+    list(d = geometric, page = page_letter, staged = FALSE, step = 1L, orientation = "portrait")
+  )
+  for (cs in cases) {
+    m <- measured(list(cs$d), list(character(0)), cs$page)
+    expect_identical(unique(m$staged), cs$staged)
+    expect_identical(m$height, m$whole)
+    expect_identical(m$fits, m$probe)
+    res <- compile_typst_pages(typst_page_document(list(cs$d), page = cs$page))
+    expect_identical(res$decisions[c("step", "orientation")], data.frame(step = cs$step, orientation = cs$orientation), ignore_attr = TRUE)
+    expect_true(all(table_landscape(res, cs$d$id) == (cs$orientation == "landscape")))
+  }
+})
+
+test_that("a raw cell that only styles itself is read as its body", {
+  skip_typst_compile_tests()
+  d <- data.frame(kk = sprintf("#table.cell(fill: yellow)[k%d]", 1:4), v = 1:4, id = sprintf("r%d", 1:4))
+  attr(d, "tabtibble_typst_raw") <- "kk"
+  m <- measured(list(d), list(character(0)))
+  expect_true(all(m$staged))
+  expect_identical(m$height, m$whole)
+  res <- compile_typst_pages(typst_page_document(list(d), page = page_letter))
+  expect_identical(res$decisions[c("step", "orientation")], data.frame(step = 1L, orientation = "portrait"), ignore_attr = TRUE)
 })
 
 test_that("the wrap limit compares the table's height at the portrait and at the landscape width", {
