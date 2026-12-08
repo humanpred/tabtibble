@@ -787,6 +787,13 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   `"40%"` or `"2fr"`), in which a mark is shown where it happens to fit.
 #'   The room is given to all of a table's marks or to none.
 #'
+#' What the mark does cost is compile time. A table with something to repeat
+#' compiles roughly one and a half times as long with the default mark as
+#' with none, and two to three times as long when all its topic columns are
+#' in the heading line: a table that asks for room is measured once more in
+#' each of the passes in which Typst lays a document out.
+#' `"tabtibble_topic_continued"` of `""` avoids the cost.
+#'
 #' The three forms this gives:
 #'
 #' * every topic column a column: `"column"`, or no attribute;

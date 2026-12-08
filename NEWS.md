@@ -46,6 +46,15 @@
     as it is without a mark, and so is a table that gives a column a share
     of its width (a `tabtibble_widths` value such as `"40%"` or `"2fr"`).
     The room is given to all of a table's marks or to none.
+  * The mark's cost is compile time. A table with something to repeat
+    compiles roughly one and a half times as long with the default mark as
+    with none, and two to three times as long when all its topic columns
+    are in the heading line, because a table that asks for room is measured
+    once more in each of Typst's layout passes. For example, under Typst
+    0.15.1 a listing of 3,000 rows with two topic columns and five numeric
+    columns compiled in 19.1 s with the mark and in 13.5 s without it, and
+    with both topic columns in the heading line in 6.5 s and in 3.3 s.
+    `tabtibble_topic_continued = ""` avoids the cost.
 * A topic value shown in a column is kept in one piece on one page and is
   not hyphenated. Where Typst has to narrow a topic column, its values wrap
   between words and the rows of a group are as tall as the group's wrapped
