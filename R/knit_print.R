@@ -188,9 +188,8 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #' nothing (`query(<tabtibble-page>)` in Typst): the layout asked for, the
 #' step taken, whether step 1 was taken by the one-page rule although a
 #' table was over the wrap limit (`one-page`), the orientation, and for each
-#' table its caption, its form and
-#' whether it overruns (only the last resort lets a column or a heading line
-#' overrun).
+#' table its caption, its form and whether it overruns (only the last resort
+#' lets a column or a heading line overrun).
 #'
 #' What stays as it is, or cannot be done:
 #'
