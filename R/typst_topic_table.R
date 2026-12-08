@@ -890,12 +890,15 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   `"40%"` or `"2fr"`), in which a mark is shown where it happens to fit.
 #'   The room is given to all of a table's marks or to none.
 #'
-#' What the mark does cost is compile time. A table with something to repeat
-#' compiles roughly one and a half times as long with the default mark as
-#' with none, and two to three times as long when all its topic columns are
-#' in the heading line: a table that asks for room is measured once more in
-#' each of the passes in which Typst lays a document out.
-#' `"tabtibble_topic_continued"` of `""` avoids the cost.
+#' Topic columns and the mark cost compile time. Of a long listing, a table
+#' with its topic columns as columns takes about one and a half times as
+#' long to compile as the same cells in a plain table, and with the default
+#' mark a little over twice as long: the mark adds about half
+#' again, because a table that asks for room is measured once more in each
+#' of the passes in which Typst lays a document out. With every topic column
+#' in the heading line the table takes as long as a plain table, and nearly
+#' twice as long with the mark. A short table differs less.
+#' `"tabtibble_topic_continued"` of `""` avoids the mark's part.
 #'
 #' The three forms this gives:
 #'
