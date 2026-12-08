@@ -80,6 +80,14 @@
   refused with a Typst compile error, instead of being laid out wrongly.
   The error names the table (by its caption) and the column, and says what
   to do: more width, shorter values, or topic columns in the heading line.
+* A table with topic columns shown as columns writes one element of
+  metadata for each of its rows, which shows nothing (the label
+  `<tabtibble-topic-row>`; the value says which table and which row), and
+  finds the rows that start a page from where its own were laid out. A
+  document's own `query(metadata)` sees these elements. A table reads only
+  those of its own rows, so a table in a page header, a table in a cell of
+  another table, and a table printed twice each repeat their own values,
+  whatever else in the document has that label.
 * A heading line writes a value with nothing to show as "(missing)" when it
   is missing and "(blank)" when it is empty ("Part: A, Subject:
   (missing)"). Before, the place was left empty (", c"), and a line of only

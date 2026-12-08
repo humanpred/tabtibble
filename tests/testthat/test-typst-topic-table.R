@@ -23,12 +23,18 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "  ([P1],),",
       "  (),",
       ")",
-      "#let tabtibble-topic-row = [#metadata(none)<tabtibble-topic-row>]",
-      "#let tabtibble-topic-starts(rows) = {",
-      "  let markers = query(selector(<tabtibble-topic-row>).after(here()))",
-      "  let places = markers.slice(0, calc.min(rows, markers.len())).map(marker => marker.location().position())",
-      "  range(places.len()).map(row => {",
-      "    row == 0 or places.at(row).page != places.at(row - 1).page or places.at(row).y < places.at(row - 1).y",
+      "#let tabtibble-topic-row(id, row) = [#metadata((table: id, row: row))<tabtibble-topic-row>]",
+      "#let tabtibble-topic-starts(id, rows) = {",
+      "  let places = (none,) * rows",
+      "  for marker in query(selector(<tabtibble-topic-row>).after(here())) {",
+      "    let value = marker.value",
+      "    if type(value) != dictionary or value.at(\"table\", default: none) != id { continue }",
+      "    if places.at(value.row - 1) == none { places.at(value.row - 1) = marker.location().position() }",
+      "  }",
+      "  range(rows).map(row => {",
+      "    let place = places.at(row)",
+      "    let above = if row > 0 { places.at(row - 1) }",
+      "    place != none and (above == none or place.page != above.page or place.y < above.y)",
       "  })",
       "}",
       "#let tabtibble-topic-fits(level, body) = place(top + left, layout(size => context {",
@@ -66,13 +72,13 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "  }))",
       "  if claim { tabtibble-topic-claim(level, body) } else { body }",
       "}",
-      "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
+      "#let tabtibble-topic-first(id, row, level, body) = block(breakable: false, {",
       "  set text(hyphenate: false)",
       "  tabtibble-topic-fits(level, body)",
-      "  if level == 1 { tabtibble-topic-row }",
+      "  if level == 1 { tabtibble-topic-row(id, row) }",
       "  body",
       "})",
-      "#let tabtibble-topic-more(starts, row, level, body) = block(breakable: false, {",
+      "#let tabtibble-topic-more(id, starts, row, level, body) = block(breakable: false, {",
       "  set text(hyphenate: false)",
       "  if starts.at(row - 1, default: false) {",
       "    place(top + left, pdf.artifact(layout(size => {",
@@ -81,7 +87,7 @@ test_that("the Typst functions of the column topic layout are exactly these", {
       "    })))",
       "    tabtibble-topic-fits(level, body)",
       "  }",
-      "  if level == 1 { tabtibble-topic-row }",
+      "  if level == 1 { tabtibble-topic-row(id, row) }",
       "  hide(body)",
       "})"
     )
@@ -197,10 +203,11 @@ test_that("a table is written as a function of the topic functions it has to be 
         "    tabtibble-topic-claim,",
         "    tabtibble-topic-line-claim,",
         "  )) + 0.01pt <= size.width",
-        "  let starts = tabtibble-topic-starts(12)",
+        "  let id = here()",
+        "  let starts = tabtibble-topic-starts(id, 12)",
         "  tabtibble-topic-table(",
-        "    tabtibble-topic-first,",
-        "    tabtibble-topic-more.with(starts),",
+        "    tabtibble-topic-first.with(id),",
+        "    tabtibble-topic-more.with(id, starts),",
         "    tabtibble-topic-head.with(claim: claim),",
         "    tabtibble-topic-line.with(claim: claim),",
         "  )",
@@ -220,10 +227,11 @@ test_that("a table is written as a function of the topic functions it has to be 
         "    tabtibble-topic-plain,",
         "    tabtibble-topic-claim,",
         "  )) + 0.01pt <= size.width",
-        "  let starts = tabtibble-topic-starts(3)",
+        "  let id = here()",
+        "  let starts = tabtibble-topic-starts(id, 3)",
         "  tabtibble-topic-table(",
-        "    tabtibble-topic-first,",
-        "    tabtibble-topic-more.with(starts),",
+        "    tabtibble-topic-first.with(id),",
+        "    tabtibble-topic-more.with(id, starts),",
         "    tabtibble-topic-head.with(claim: claim),",
         "  )",
         "})"
@@ -248,17 +256,19 @@ test_that("a table is written as a function of the topic functions it has to be 
       )
     )
   )
-  # Not asking: a function only of the cells that are told which rows start
-  # a page, with a marked heading line or without.
+  # Not asking: a function only of the cells that are told the table's name
+  # and which rows start a page, with a marked heading line or without.
   expect_identical(
     .typst_topic_table(topic_cells = TRUE, marked_lines = FALSE, asks = FALSE, rows = 7),
     list(
-      open = "#let tabtibble-topic-table(tabtibble-topic-more) = table(",
+      open = "#let tabtibble-topic-table(tabtibble-topic-first, tabtibble-topic-more) = table(",
       close = c(
         "#context {",
-        "  let starts = tabtibble-topic-starts(7)",
+        "  let id = here()",
+        "  let starts = tabtibble-topic-starts(id, 7)",
         "  tabtibble-topic-table(",
-        "    tabtibble-topic-more.with(starts),",
+        "    tabtibble-topic-first.with(id),",
+        "    tabtibble-topic-more.with(id, starts),",
         "  )",
         "}"
       )
@@ -345,7 +355,7 @@ test_that("render_typst_table writes the minus of a numeric column, a topic colu
   expect_identical(
     table_source(out)[5:6],
     c(
-      "  tabtibble-topic-first(1)[\\u{2212}1.5], [\\-1.5], [\\u{2212}2],",
+      "  tabtibble-topic-first(1, 1)[\\u{2212}1.5], [\\-1.5], [\\u{2212}2],",
       "  tabtibble-topic-more(2, 1)[\\u{2212}1.5], [a\\-b], [3],"
     )
   )
@@ -394,11 +404,11 @@ test_that("render_typst_table keeps topic columns as columns whose cells repeat 
         "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], tabtibble-topic-head(2)[*analyte*], ",
         "[*time*], [*value*], table.hline(),),"
       ),
-      "  tabtibble-topic-first(1)[S1], tabtibble-topic-first(2)[X], [0], [1.5],",
+      "  tabtibble-topic-first(1, 1)[S1], tabtibble-topic-first(1, 2)[X], [0], [1.5],",
       "  tabtibble-topic-more(2, 1)[S1], tabtibble-topic-more(2, 2)[X], [1], [2.5],",
       "  tabtibble-topic-more(3, 1)[S1], tabtibble-topic-more(3, 2)[X], [2], [3.5],",
-      "  tabtibble-topic-more(4, 1)[S1], tabtibble-topic-first(2)[Y], [0], [4.5],",
-      "  tabtibble-topic-first(1)[S2], tabtibble-topic-first(2)[X], [0], [5.5],",
+      "  tabtibble-topic-more(4, 1)[S1], tabtibble-topic-first(4, 2)[Y], [0], [4.5],",
+      "  tabtibble-topic-first(5, 1)[S2], tabtibble-topic-first(5, 2)[X], [0], [5.5],",
       "  table.hline(),",
       ")",
       around$close,
@@ -427,7 +437,7 @@ test_that("render_typst_table writes the column topic layout for one row, no row
       "  columns: 2,",
       "  align: (left, right,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], [*value*], table.hline(),),",
-      "  tabtibble-topic-first(1)[S1], [1],",
+      "  tabtibble-topic-first(1, 1)[S1], [1],",
       "  table.hline(),",
       ")",
       told_one$close,
@@ -458,8 +468,8 @@ test_that("render_typst_table writes the column topic layout for one row, no row
   expect_identical(
     table_source(missing_value)[c(1, 5:6)],
     c(
-      "#let tabtibble-topic-table(tabtibble-topic-more) = table(",
-      "  tabtibble-topic-first(1)[], [1],",
+      "#let tabtibble-topic-table(tabtibble-topic-first, tabtibble-topic-more) = table(",
+      "  tabtibble-topic-first(1, 1)[], [1],",
       "  tabtibble-topic-more(2, 1)[], [2],"
     )
   )
@@ -475,8 +485,8 @@ test_that("render_typst_table writes the column topic layout for one row, no row
       "  columns: 2,",
       "  align: (left, left,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*part*], tabtibble-topic-head(2)[*subject*], table.hline(),),",
-      "  tabtibble-topic-first(1)[A], tabtibble-topic-first(2)[S1],",
-      "  tabtibble-topic-more(2, 1)[A], tabtibble-topic-first(2)[S2],",
+      "  tabtibble-topic-first(1, 1)[A], tabtibble-topic-first(1, 2)[S1],",
+      "  tabtibble-topic-more(2, 1)[A], tabtibble-topic-first(2, 2)[S2],",
       "  table.hline(),",
       ")",
       around$close,
@@ -522,9 +532,9 @@ test_that("render_typst_table marks a repeated value in a topic column: by defau
     "  columns: 2,",
     "  align: (left, right,),",
     "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], [*value*], table.hline(),),",
-    "  tabtibble-topic-first(1)[S1], [1],",
+    "  tabtibble-topic-first(1, 1)[S1], [1],",
     "  tabtibble-topic-more(2, 1)[S1], [2],",
-    "  tabtibble-topic-first(1)[S2], [3],",
+    "  tabtibble-topic-first(3, 1)[S2], [3],",
     "  table.hline(),",
     ")"
   )
@@ -660,10 +670,10 @@ test_that("render_typst_table marks the repeated heading line and the repeated c
       "  align: (left, right,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
       "  table.header(level: 2, table.cell(colspan: 2, align: left, tabtibble-topic-line(1)[*P1*])),",
-      "  tabtibble-topic-first(1)[S1], [1],",
+      "  tabtibble-topic-first(1, 1)[S1], [1],",
       "  tabtibble-topic-more(2, 1)[S1], [2],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left, tabtibble-topic-line(2)[*P2*])),",
-      "  tabtibble-topic-first(1)[S1], [3],",
+      "  tabtibble-topic-first(3, 1)[S1], [3],",
       "  table.hline(),",
       ")",
       claim$close,
@@ -785,7 +795,7 @@ test_that("a heading line needs a column under it", {
       "  align: (left,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*subject*], table.hline(),),",
       "  table.header(level: 2, table.cell(colspan: 1, align: left)[*A*]),",
-      "  tabtibble-topic-first(1)[S1],",
+      "  tabtibble-topic-first(1, 1)[S1],",
       "  table.hline(),",
       ")",
       told$close,
@@ -818,11 +828,11 @@ test_that("render_typst_table puts one topic column in the heading line over one
       "  align: (left, right,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1*]),",
-      "  tabtibble-topic-first(1)[S1], [1],",
+      "  tabtibble-topic-first(1, 1)[S1], [1],",
       "  tabtibble-topic-more(2, 1)[S1], [2],",
-      "  tabtibble-topic-first(1)[S2], [3],",
+      "  tabtibble-topic-first(3, 1)[S2], [3],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P2*]),",
-      "  tabtibble-topic-first(1)[S2], [4],",
+      "  tabtibble-topic-first(4, 1)[S2], [4],",
       "  table.hline(),",
       ")",
       told$close,
@@ -865,11 +875,11 @@ test_that("render_typst_table puts one topic column in the heading line over two
         "[*Parameter*], [*value*], table.hline(),),"
       ),
       "  table.header(level: 2, table.cell(colspan: 4, align: left)[*P1*]),",
-      "  tabtibble-topic-first(1)[10 mg], tabtibble-topic-first(2)[S1], [cmax], [1],",
+      "  tabtibble-topic-first(1, 1)[10 mg], tabtibble-topic-first(1, 2)[S1], [cmax], [1],",
       "  tabtibble-topic-more(2, 1)[10 mg], tabtibble-topic-more(2, 2)[S1], [tmax], [2],",
-      "  tabtibble-topic-first(1)[20 mg], tabtibble-topic-first(2)[S1], [cmax], [3],",
+      "  tabtibble-topic-first(3, 1)[20 mg], tabtibble-topic-first(3, 2)[S1], [cmax], [3],",
       "  table.header(level: 2, table.cell(colspan: 4, align: left)[*P2*]),",
-      "  tabtibble-topic-first(1)[10 mg], tabtibble-topic-first(2)[S1], [cmax], [4],",
+      "  tabtibble-topic-first(4, 1)[10 mg], tabtibble-topic-first(4, 2)[S1], [cmax], [4],",
       "  table.hline(),",
       ")",
       told$close,
@@ -902,12 +912,12 @@ test_that("render_typst_table puts two topic columns in the heading line over on
       "  align: (left, right,),",
       "  table.header(repeat: true, tabtibble-topic-head(1)[*Subject*], [*value*], table.hline(),),",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1, Treatment: 10 mg*]),",
-      "  tabtibble-topic-first(1)[S1], [1],",
+      "  tabtibble-topic-first(1, 1)[S1], [1],",
       "  tabtibble-topic-more(2, 1)[S1], [2],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P1, Treatment: 20 mg*]),",
-      "  tabtibble-topic-first(1)[S1], [3],",
+      "  tabtibble-topic-first(3, 1)[S1], [3],",
       "  table.header(level: 2, table.cell(colspan: 2, align: left)[*Part: P2, Treatment: 10 mg*]),",
-      "  tabtibble-topic-first(1)[], [4],",
+      "  tabtibble-topic-first(4, 1)[], [4],",
       "  table.hline(),",
       ")",
       told$close,
@@ -971,7 +981,7 @@ test_that("render_typst_table emits an ordinary repeating-header table without t
 test_that("render_typst_table escapes Typst-significant characters in cell and topic text", {
   d <- data.frame(subject = "S1*", value = "a_b")
   out <- paste(capture.output(render_typst_table(d, topic_cols = "subject")), collapse = "\n")
-  expect_match(out, "tabtibble-topic-first(1)[S1\\*]", fixed = TRUE)
+  expect_match(out, "tabtibble-topic-first(1, 1)[S1\\*]", fixed = TRUE)
   expect_match(out, "[a\\_b]", fixed = TRUE)
   attr(d, "tabtibble_topic_layout") <- "header"
   attr(d, "tabtibble_topic_continued") <- ""

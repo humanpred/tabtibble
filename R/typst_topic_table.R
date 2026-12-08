@@ -176,9 +176,17 @@
 # `context` the table is written in (see `.typst_topic_table()`) asks where
 # the table's markers were laid out. A row starts a page when its marker is
 # on another page than the marker of the row above, or higher up the same
-# page (`tabtibble-topic-starts`). The markers are the first of that label
-# after the table's own start, as many as the table has rows, so the tables
-# of a document do not read each other's. The two kinds of cell:
+# page (`tabtibble-topic-starts`).
+#
+# A marker says which table it is of and which of the table's rows. The
+# table is named by where it is written: the location of the `context` it
+# is called in, which the cells are given and which every printed copy of a
+# table has for itself. In the order of a document the markers of two
+# tables can lie among each other (a table in the page header is written
+# again between the rows of a table that runs over pages, and a cell can
+# hold a table), and anything can carry the label, so a table takes a
+# marker for its own by that name alone, and a row's marker by the row's
+# number. The two kinds of cell:
 #
 # * `tabtibble-topic-first`, a group's first row: the value.
 # * `tabtibble-topic-more`, every other row: the value hidden, and over it
@@ -261,12 +269,18 @@
     "#let tabtibble-topic-repeats = (",
     paste0("  ", repeats, ","),
     ")",
-    "#let tabtibble-topic-row = [#metadata(none)<tabtibble-topic-row>]",
-    "#let tabtibble-topic-starts(rows) = {",
-    "  let markers = query(selector(<tabtibble-topic-row>).after(here()))",
-    "  let places = markers.slice(0, calc.min(rows, markers.len())).map(marker => marker.location().position())",
-    "  range(places.len()).map(row => {",
-    "    row == 0 or places.at(row).page != places.at(row - 1).page or places.at(row).y < places.at(row - 1).y",
+    "#let tabtibble-topic-row(id, row) = [#metadata((table: id, row: row))<tabtibble-topic-row>]",
+    "#let tabtibble-topic-starts(id, rows) = {",
+    "  let places = (none,) * rows",
+    "  for marker in query(selector(<tabtibble-topic-row>).after(here())) {",
+    "    let value = marker.value",
+    "    if type(value) != dictionary or value.at(\"table\", default: none) != id { continue }",
+    "    if places.at(value.row - 1) == none { places.at(value.row - 1) = marker.location().position() }",
+    "  }",
+    "  range(rows).map(row => {",
+    "    let place = places.at(row)",
+    "    let above = if row > 0 { places.at(row - 1) }",
+    "    place != none and (above == none or place.page != above.page or place.y < above.y)",
     "  })",
     "}",
     "#let tabtibble-topic-fits(level, body) = place(top + left, layout(size => context {",
@@ -304,13 +318,13 @@
     "  }))",
     "  if claim { tabtibble-topic-claim(level, body) } else { body }",
     "}",
-    "#let tabtibble-topic-first(level, body) = block(breakable: false, {",
+    "#let tabtibble-topic-first(id, row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
     "  tabtibble-topic-fits(level, body)",
-    "  if level == 1 { tabtibble-topic-row }",
+    "  if level == 1 { tabtibble-topic-row(id, row) }",
     "  body",
     "})",
-    "#let tabtibble-topic-more(starts, row, level, body) = block(breakable: false, {",
+    "#let tabtibble-topic-more(id, starts, row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
     "  if starts.at(row - 1, default: false) {",
     "    place(top + left, pdf.artifact(layout(size => {",
@@ -319,7 +333,7 @@
     "    })))",
     "    tabtibble-topic-fits(level, body)",
     "  }",
-    "  if level == 1 { tabtibble-topic-row }",
+    "  if level == 1 { tabtibble-topic-row(id, row) }",
     "  hide(body)",
     "})"
   )
@@ -331,9 +345,11 @@
 # that depend on the answer; its parameters have the names of the functions
 # they stand for, so a table's rows are written the same either way.
 #
-# * A table with topic columns is called in a `context`, which is where the
-#   rows that start a page are found (`tabtibble-topic-starts`, for as many
-#   rows as the table has) and given to the cells that can show a repeat.
+# * A table with topic columns is called in a `context`. Its location is
+#   the table's name (`id`), which every topic cell is given for its row's
+#   marker, and it is where the rows that start a page are found
+#   (`tabtibble-topic-starts`, for as many rows as the table has) and given
+#   to the cells that can show a repeat.
 # * A table that asks for room for its marks is called twice. The first call
 #   is only measured for the width it has when nothing narrows it
 #   (`tabtibble-topic-width`, see `.typst_topic_width_defs()`), with
@@ -361,11 +377,11 @@
   }
   parts <- rbind(
     data.frame(
-      name = "tabtibble-topic-first", measured = "tabtibble-topic-plain", written = "tabtibble-topic-first",
-      cells = TRUE, told = FALSE
+      name = "tabtibble-topic-first", measured = "tabtibble-topic-plain", written = "tabtibble-topic-first.with(id)",
+      cells = TRUE, told = TRUE
     ),
     data.frame(
-      name = "tabtibble-topic-more", measured = "tabtibble-topic-plain", written = "tabtibble-topic-more.with(starts)",
+      name = "tabtibble-topic-more", measured = "tabtibble-topic-plain", written = "tabtibble-topic-more.with(id, starts)",
       cells = TRUE, told = TRUE
     ),
     data.frame(
@@ -378,7 +394,7 @@
     )
   )
   # A table that does not ask is a function only of the cells that are told
-  # which rows start a page.
+  # the table's name and which rows start a page.
   parts <- parts[(asks | parts$told) & ((parts$cells & topic_cells) | (!parts$cells & marked_lines)), ]
   call <- c(
     if (asks) {
@@ -388,7 +404,7 @@
         "  )) + 0.01pt <= size.width"
       )
     },
-    if (topic_cells) sprintf("  let starts = tabtibble-topic-starts(%d)", rows),
+    if (topic_cells) c("  let id = here()", sprintf("  let starts = tabtibble-topic-starts(id, %d)", rows)),
     "  tabtibble-topic-table(",
     paste0("    ", parts$written, ","),
     "  )"
@@ -411,13 +427,14 @@
 # @param values The row's escaped topic values, outer to inner.
 # @param starts Whether the row starts a group at each topic level (a row of
 #   `topic_group_changes()`).
-# @param row The number of the row in its table, which a cell that can show
-#   a repeat is written with.
+# @param row The number of the row in its table, which a topic cell is
+#   written with: for its row's marker, and to be told whether its row
+#   starts a page.
 # @returns A character vector of Typst cells, one per topic column.
 # @keywords internal
 .typst_topic_column_cells <- function(values, starts, row) {
   level <- seq_along(values)
-  cells <- sprintf("tabtibble-topic-first(%d)[%s]", level, values)
+  cells <- sprintf("tabtibble-topic-first(%d, %d)[%s]", row, level, values)
   cells[!starts] <- sprintf("tabtibble-topic-more(%d, %d)[%s]", row, level[!starts], values[!starts])
   cells
 }
@@ -949,6 +966,17 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   new heading line the columns' groups start again, and on a page the
 #'   table continues onto both the heading line and the columns' values are
 #'   repeated, each with the mark where it has room.
+#'
+#' A table with topic columns shown as columns finds the rows that start a
+#' page from where its rows were laid out. For that it writes one element of
+#' metadata for each of its rows, which shows nothing: it has the label
+#' `<tabtibble-topic-row>`, and as its value a dictionary of the `table` it
+#' is of (the location the table is written at) and the number of its
+#' `row`. So a document's own `query(metadata)` finds one such element for
+#' each row of each of these tables among its own metadata. A table reads
+#' only the elements of its own rows: a table in a page header, a table in
+#' a cell of another, the same table printed twice, and other metadata with
+#' that label do not change what it repeats.
 #'
 #' Other attributes of `x` adjust the table. Those for columns are for the
 #' data columns (the columns not in `topic_cols`):
