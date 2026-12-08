@@ -1295,6 +1295,40 @@ test_that("an \"auto\" table takes the first form it is not refused in, from eve
   expect_identical(sort(unique(reasons)), c("narrow", "tall"))
 })
 
+test_that("an \"auto\" table passes over a form whose tallest heading line and tallest value do not fit a page together", {
+  skip_typst_compile_tests()
+  # The first part has a name of three lines in the heading line, over a
+  # treatment of one line; the second a name of one line, over a treatment
+  # of five lines in its column. The page has 95pt between its margins.
+  lorem <- c("lorem", "ipsum", "dolor", "sit", "amet")
+  d <- data.frame(
+    Part = rep(c(paste(c("P1", rep(lorem, length.out = 26)), collapse = " "), "P2"), each = 2),
+    Treatment = rep(c("T1", paste(c("T2", rep(lorem, length.out = 34)), collapse = " ")), each = 2),
+    Subject = sprintf("S%d", 1:4),
+    time = sprintf("t%d", 1:4),
+    id = sprintf("r%03d", 1:4)
+  )
+  topics <- c("Part", "Treatment", "Subject")
+  page <- "#set page(width: 345pt, height: 140pt, margin: 22.5pt)"
+  # With every topic column a column the table is refused: a part's name is
+  # too tall in its column.
+  attr(d, "tabtibble_topic_layout") <- "column"
+  expect_match(refusal_message(compile_typst(typst_table_document(d, topics, page = page))), "is too tall for the page", fixed = TRUE)
+  # With the part in the heading line it is laid out when that is asked
+  # for: each group's own line and value fit a page.
+  attr(d, "tabtibble_topic_layout") <- form_layout(1L, 3L)
+  expect_identical(length(compile_typst_table(d, topics, page = page)), 3L)
+  # "auto" tries that form with the first part's line and the second part's
+  # treatment together, which no page holds, and takes the next one: the
+  # treatment in the heading line too. It is that form's table.
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  auto <- compile_typst_forms(typst_table_document(d, topics, page = page))
+  expect_identical(auto$forms, data.frame(asked = "auto", heading = "Part+Treatment", columns = "Subject"))
+  attr(d, "tabtibble_topic_layout") <- form_layout(2L, 3L)
+  expect_identical(word_places(auto$pages), word_places(compile_typst_table(d, topics, page = page)))
+  expect_identical(unlist(lapply(auto$pages, function(pg) pg$text[pg$text %in% d$id])), d$id)
+})
+
 test_that("an \"auto\" table has its marks, its labels and its widths in the form it takes", {
   skip_typst_compile_tests()
   # With room, on a page of seven rows: every topic column a column, and a
