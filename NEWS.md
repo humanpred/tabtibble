@@ -78,6 +78,13 @@
   The words are now measured as the body shows them, by one definition
   (`tabtibble-topic-word-width`) that the check and the `"auto"` probe both
   use, and the check is in the column's cell of the table's first row.
+  The limit: a rule for a body row by its number is not taken into account
+  beyond the first under the column header (row 1, or row 2 under a
+  heading line), whose style the words are measured in. A rule that makes
+  that row's text wider can refuse a table whose values fit, or stop an
+  `"auto"` table (before, a `"column"` table compiled under such a rule);
+  style rows by something other than their number, or put the topic column
+  in the heading line.
 
 # tabtibble 0.0.2.9002
 

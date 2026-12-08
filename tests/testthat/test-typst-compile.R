@@ -1508,3 +1508,20 @@ test_that("a rule for the column header's row that widens its text does not make
     "#set text(size: 11pt)", typst_table_source(wide_header, "T1")
   )))
 })
+
+test_that("stated limit: a rule for the first body row by its number is the style a topic column's words are checked in", {
+  skip_typst_compile_tests()
+  # Pins the limit stated in ?render_typst_table: the words of a topic
+  # column are measured as the first row under the column header shows
+  # them, so a rule that makes that row's text wider refuses a "column"
+  # table whose values fit the body's text. A change here is a change of
+  # the stated limit.
+  d <- data.frame(T1 = sprintf("L1%s%d", strrep("v", 6), (0:11) %/% 4))
+  for (j in 1:5) d[[sprintf("Concentration%d", j)]] <- (1:12) %% 7 + j
+  d$id <- sprintf("r%02d", 1:12)
+  page <- c("#set page(width: 8.5in, height: 11in, margin: 1.25in)", "#set text(size: 11pt)")
+  expect_silent_typst_compile(compile_typst(c(page, typst_table_source(d, "T1"))))
+  refused <- compile_typst(c(page, "#show table.cell.where(y: 1): set text(size: 14pt, weight: \"bold\")", typst_table_source(d, "T1")))
+  expect_true(refused$status != 0L)
+  expect_match(paste(refused$output, collapse = " "), "the topic column \"T1\" is narrower than the longest word of its values", fixed = TRUE)
+})
