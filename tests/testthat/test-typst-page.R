@@ -445,6 +445,21 @@ test_that("a family takes one form, the first that every member fits", {
     # one (step 4); either way both tables have the second table's form.
     expect_identical(res$decisions$step, rep(if (k == 10) 3L else 4L, 2))
     expect_identical(res$decisions$form, c(2L, 2L))
+    # And so they are written: on every page with a table's rows, no column
+    # header names the group or the subject, and every subject value stands
+    # in a heading line ("<group>, <subject>", which can wrap after the
+    # comma), never on a line of a row.
+    for (d in list(short, long)) {
+      on <- vapply(res$pages, function(p) any(p$text %in% d$id), logical(1))
+      expect_true(any(on))
+      heading_words <- c(unique(d$Subject), unique(d$Group), paste0(unique(d$Group), ","), "(continued)")
+      for (page in res$pages[on]) {
+        expect_false(any(c("Group", "Subject") %in% page$text))
+        for (y in unique(page$y[page$text %in% d$Subject])) {
+          expect_true(all(line_at(page, y) %in% heading_words))
+        }
+      }
+    }
   }
 })
 
