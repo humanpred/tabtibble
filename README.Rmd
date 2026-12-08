@@ -62,6 +62,6 @@ outermost grouping columns, or
 all of them, can instead be a heading line above each group, when a table
 is too wide for them all) via the
 `tabtibble.backend` option. The "(continued)" mark is on by default and
-makes such a listing compile roughly one and a half times as long; the
-table's `tabtibble_topic_continued` attribute set to `""` turns it off. See
+makes a long listing compile about half again as long; the table's
+`tabtibble_topic_continued` attribute set to `""` turns it off. See
 `vignette("example-usage", package = "tabtibble")` for details.
