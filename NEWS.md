@@ -59,19 +59,25 @@
     those of any table wider than its place, and a cell can wrap that does
     not without the mark. Nothing is refused or runs out of the table.
   * Topic columns and the mark cost compile time, and a table without them
-    is the measure. Of a long listing, the table with its topic columns as
-    columns takes about one and a half times as long to compile as the
-    same cells in a plain table, and with the default mark a little over
-    twice as long: the mark adds about half again, because a table
-    that asks for room is measured once more in each of Typst's layout
-    passes. With every topic column in the heading line the table takes as
-    long as a plain table, and nearly twice as long with the mark. For
-    example, under Typst 0.15.1 a listing of 3,000 rows with two topic
-    columns and five numeric columns compiles in 2.9 s as a plain table, in
-    4.7 s with its topic columns and no mark, and in 6.8 s with the default
-    mark; with both topic columns in the heading line, in 2.6 s and in
-    4.8 s. A short table differs less. `tabtibble_topic_continued = ""`
-    avoids the mark's part.
+    is the measure. How much depends on the Typst version, the machine and
+    the table: of a long listing, the table with its topic columns as
+    columns has been measured at one and a half to three times the compile
+    time of the same cells in a plain table, and with the default mark at
+    two to three times (the lower figures under Typst 0.15.1, the higher
+    under 0.14.2). The mark's part is that a table that asks for room is
+    measured once more in each of Typst's layout passes. With every topic
+    column in the heading line the table takes about as long as a plain
+    table, and with the mark one and a half to two times as long. For
+    example, a listing of 3,000 rows with two topic columns and five
+    numeric columns compiled
+    * under Typst 0.15.1 in 3.0 s as a plain table, in 4.7 s with its topic
+      columns and no mark, and in 6.5 s with the default mark; with both
+      topic columns in the heading line, in 2.6 s and in 4.9 s;
+    * under Typst 0.14.2, on another machine, in 2.6 s, 4.5 s and 6.0 s, and
+      in 2.1 s and 4.3 s.
+
+    A short table differs less. `tabtibble_topic_continued = ""` avoids the
+    mark's part.
 * A topic value shown in a column is kept in one piece on one page and is
   not hyphenated. Where Typst has to narrow a topic column, its values wrap
   between words and the rows of a group are as tall as the group's wrapped

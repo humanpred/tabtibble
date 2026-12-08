@@ -942,14 +942,17 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   `"tabtibble_topic_continued"` of `""` keeps the layout from depending
 #'   on it.
 #'
-#' Topic columns and the mark cost compile time. Of a long listing, a table
-#' with its topic columns as columns takes about one and a half times as
-#' long to compile as the same cells in a plain table, and with the default
-#' mark a little over twice as long: the mark adds about half
-#' again, because a table that asks for room is measured once more in each
-#' of the passes in which Typst lays a document out. With every topic column
-#' in the heading line the table takes as long as a plain table, and nearly
-#' twice as long with the mark. A short table differs less.
+#' Topic columns and the mark cost compile time, and how much depends on
+#' the Typst version, the machine and the table. Of a long listing, a table
+#' with its topic columns as columns has been measured at one and a half to
+#' three times the compile time of the same cells in a plain table, and
+#' with the default mark at two to three times: about 1.6 and 2.2 times
+#' under Typst 0.15.1, and from 1.7 and 2.1 to 2.8 and 3.1 times under
+#' Typst 0.14.2. The mark's part is that a table that asks for room is
+#' measured once more in each of the passes in which Typst lays a document
+#' out. With every topic column in the heading line the table takes about
+#' as long as a plain table, and with the mark one and a half to two times
+#' as long, under either version. A short table differs less.
 #' `"tabtibble_topic_continued"` of `""` avoids the mark's part.
 #'
 #' The three forms this gives:
