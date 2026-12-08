@@ -129,3 +129,121 @@
     "})"
   )
 }
+
+#' Resolve how a printed tab_tibble chooses its page orientation
+#'
+#' @param page `NULL` (`"none"`), or the `"tabtibble_page"` attribute of a
+#'   `tab_tibble` (or the `typst_page` argument of `knit_print.tab_list()`):
+#'   `"none"`, `"auto"`, `"portrait"` or `"landscape"`. See
+#'   `knit_print.tab_list()`.
+#' @returns A single string.
+#' @keywords internal
+resolve_typst_page <- function(page = NULL) {
+  if (is.null(page)) {
+    return("none")
+  }
+  choices <- c("none", "auto", "portrait", "landscape")
+  if (!is.character(page) || length(page) != 1 || is.na(page) || !(page %in% choices)) {
+    stop(
+      "`tabtibble_page` must be one of \"none\", \"auto\", \"portrait\" or \"landscape\".",
+      call. = FALSE
+    )
+  }
+  page
+}
+
+#' Resolve the wrap limit of the page orientation of a printed tab_tibble
+#'
+#' @param limit `NULL` (the default: the ratio of the heights of the text
+#'   area of the page as it is and of the page flipped), or the
+#'   `"tabtibble_page_limit"` attribute of a `tab_tibble` (or the
+#'   `typst_page_limit` argument of `knit_print.tab_list()`): a single
+#'   positive, finite number.
+#' @returns The limit as Typst source: `auto`, or the number.
+#' @keywords internal
+resolve_typst_page_limit <- function(limit = NULL) {
+  if (is.null(limit)) {
+    return("auto")
+  }
+  if (!is.numeric(limit) || length(limit) != 1 || is.na(limit) || !is.finite(limit) || limit <= 0) {
+    stop("`tabtibble_page_limit` must be a single positive, finite number.", call. = FALSE)
+  }
+  format(limit, digits = 15)
+}
+
+# The Typst source that opens a page wrapper around tables: the functions
+# of the wrapper (`inst/typst/tabtibble-page.typ`), a member for each table
+# (see `.typst_page_member()`), and the call of the wrapper, whose body is
+# everything written until `.typst_page_close()`. Each table is written
+# inside the body as a slot (`.typst_page_slot()`), which the wrapper
+# replaces with the table in the form it decided.
+#
+# @param parts The parts of each table (`.typst_table_parts()`), a list.
+# @param labels The label of each table (`NULL` elements for none).
+# @param page,limit The resolved `tabtibble_page` and its limit.
+# @returns A character vector of Typst source lines (without the fence).
+# @keywords internal
+.typst_page_open <- function(parts, labels, page, limit) {
+  lib <- readLines(system.file("typst", "tabtibble-page.typ", package = "tabtibble", mustWork = TRUE), encoding = "UTF-8")
+  names <- sprintf("tabtibble-page-member-%d", seq_along(parts))
+  members <- unlist(lapply(seq_along(parts), function(i) .typst_page_member(parts[[i]], names[[i]], labels[[i]])))
+  c(
+    lib,
+    members,
+    sprintf("#tabtibble-page(%s, asked: %s, limit: %s)[", .typst_array(names), .typst_string(page), limit)
+  )
+}
+
+# The Typst source that stands for the `index`-th table (from 1) in a page
+# wrapper's body: an element of metadata, which shows nothing by itself and
+# which the wrapper replaces with the table.
+.typst_page_slot <- function(index) {
+  sprintf("#metadata(%d)<tabtibble-page-slot>", index - 1L)
+}
+
+# The Typst source that closes a page wrapper.
+.typst_page_close <- function() {
+  "]"
+}
+
+# Whether a printed tab_list is written in a page wrapper: `page` is not
+# "none", the document is rendered by Quarto with the "typst" backend, and
+# every table is a data.frame printed by tabtibble itself. A caller that
+# says it does not print at the top level of the document, where Typst
+# cannot change the page, gets no wrapper, and a message of class
+# `tabtibble_message_typst_page_not_top_level`; tables that tabtibble does
+# not write itself (a `print_fun`, or an object of another package) get
+# none either, with a message of class `tabtibble_message_typst_page_unavailable`.
+typst_page_wrapped <- function(x, page, mode, backend, print_fun, top_level) {
+  if (identical(page, "none") || !identical(mode, "quarto") || !identical(backend, "typst") || length(x) == 0) {
+    return(FALSE)
+  }
+  if (!top_level) {
+    typst_page_message(
+      "tabtibble_message_typst_page_not_top_level",
+      sprintf(
+        "`tabtibble_page = \"%s\"` is not applied: the tables are not printed at the top level of the document (`typst_top_level = FALSE`), where Typst cannot change the page.",
+        page
+      )
+    )
+    return(FALSE)
+  }
+  if (!is.null(print_fun) || !all(vapply(x, is.data.frame, logical(1)))) {
+    typst_page_message(
+      "tabtibble_message_typst_page_unavailable",
+      sprintf(
+        "`tabtibble_page = \"%s\"` is not applied: it needs every table to be a data.frame printed by tabtibble (no `print_fun`).",
+        page
+      )
+    )
+    return(FALSE)
+  }
+  TRUE
+}
+
+typst_page_message <- function(class, text) {
+  message(structure(
+    class = c(class, "tabtibble_message_typst_page", "message", "condition"),
+    list(message = paste0(text, "\n"), call = NULL)
+  ))
+}

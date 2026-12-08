@@ -502,3 +502,74 @@ test_that("a typst-backend listing with the \"auto\" topic layout takes, in a re
   expect_gt(second$y, places$y[places$text == "r03"])
   expect_lt(second$y, places$y[places$text == "r04"])
 })
+
+test_that("printed tab_tibbles with \"tabtibble_page\" are each on the page decided, with their footnotes, references and list of tables", {
+  skip_quarto_tests()
+
+  # Two printed tab_tibbles: two tables of eleven numbers, which go on
+  # landscape pages together, each with a footnote, and a narrow one, which
+  # stays portrait.
+  rendered <- render_typst_pdf_pages(
+    c(
+      "```{r echo=FALSE}",
+      "options(tabtibble.backend = 'typst')",
+      "wide <- function(k) {",
+      "  d <- data.frame(id = sprintf('w%d%02d', k, 1:12))",
+      "  for (j in 1:11) d[[sprintf('value%02d', j)]] <- round(1e4 * cos((1:12) * j + k), 1)",
+      "  d",
+      "}",
+      "first <- new_tab_tibble(tibble::tibble(",
+      "  table = list(wide(1), wide(2)),",
+      "  caption = c('First wide table', 'Second wide table'),",
+      "  label = c('widea', 'wideb')",
+      "))",
+      "attr(first, 'tabtibble_page') <- 'auto'",
+      "narrow <- new_tab_tibble(tibble::tibble(",
+      "  table = list(data.frame(Arm = rep(c('A', 'B'), each = 3), id = sprintf('n%02d', 1:6))),",
+      "  caption = 'A narrow table',",
+      "  label = 'narrow',",
+      "  topic_cols = list('Arm')",
+      "))",
+      "attr(narrow, 'tabtibble_page') <- 'auto'",
+      "```",
+      "",
+      "See @tbl-widea, @tbl-wideb and @tbl-narrow.",
+      "",
+      "```{r echo=FALSE}",
+      "knit_print(first, tab_suffix = c('\\n\\nFootnoteone of the first.\\n\\n', '\\n\\nFootnotetwo of the second.\\n\\n'))",
+      "```",
+      "",
+      "Text between the printed tables.",
+      "",
+      "```{r echo=FALSE}",
+      "knit_print(narrow)",
+      "```",
+      "",
+      "```{=typst}",
+      typst_pages_page,
+      "```"
+    ),
+    reader = function(pdf) {
+      sizes <- pdftools::pdf_pagesize(pdf)
+      list(pages = pdftools::pdf_data(pdf), landscape = sizes$width > sizes$height)
+    }
+  )
+  pages <- rendered$pages
+  n <- length(pages)
+  # What each wrapper decided, as it says it (the last page also has its
+  # page number).
+  said <- grep("^W", pages[[n]]$text, value = TRUE)
+  expect_identical(said, c("W1-1=auto/2/landscape/0/false", "W1-2=auto/2/landscape/0/false", "W2-1=auto/1/portrait/0/false"))
+  rendered$pages <- pages[-n]
+  rendered$landscape <- rendered$landscape[-n]
+  expect_true(all(table_landscape(rendered, c(sprintf("w1%02d", 1:12), sprintf("w2%02d", 1:12), "Footnoteone", "Footnotetwo"))))
+  expect_false(any(table_landscape(rendered, c(sprintf("n%02d", 1:6), "between"))))
+  # The references and the list of tables number the tables as before.
+  words <- unlist(lapply(rendered$pages, function(p) p$text))
+  text <- paste(words, collapse = " ")
+  expect_match(text, "See Table 1, Table 2 and Table 3.", fixed = TRUE)
+  expect_match(text, "Table 1: First wide table", fixed = TRUE)
+  expect_match(text, "Table 3: A narrow table", fixed = TRUE)
+  expect_match(text, "List of Tables", fixed = TRUE)
+  expect_match(text, "Table 2 Second wide table", fixed = TRUE)
+})

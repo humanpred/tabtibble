@@ -178,3 +178,359 @@ test_that("a member written with a decision is the table in that form, and in th
   expect_silent_typst_compile(lenient)
   expect_identical(sum(unlist(lapply(lenient$pages, function(p) p$text)) == "B"), 3L)
 })
+
+# Tables whose decisions on a US letter page with 1in margins (text 6.5in
+# by 9in in portrait) and 10pt text are known: their column widths are
+# made of long words and numbers that do not wrap.
+page_fixture <- function(kind, n = 30) {
+  id <- sprintf("r%03d", seq_len(n))
+  numbers <- function(k, scale) {
+    as.data.frame(stats::setNames(lapply(seq_len(k), function(j) round(scale * cos(seq_len(n) * j), 1)), sprintf("v%02d", seq_len(k))))
+  }
+  long_group <- rep(sprintf("Agroupwithanameofmanyletters%sx%d", strrep("q", 30), 1:3), each = 10)[seq_len(n)]
+  d <- switch(kind,
+    # one line per row, narrow: portrait
+    narrow = data.frame(Subject = rep(sprintf("S%02d", 1:6), each = 5)[seq_len(n)], x = seq_len(n), id = id),
+    # eleven numbers: too wide for portrait, which a number cannot wrap to
+    numbers = cbind(data.frame(id = id), numbers(11, 1e4)),
+    # a long group name and ten numbers: as a column too wide even for
+    # landscape, in the heading line narrow enough for portrait
+    heading = cbind(data.frame(Group = long_group), numbers(10, 1e3), data.frame(id = id)),
+    # the same with thirteen numbers: in the heading line only in landscape
+    heading_wide = cbind(data.frame(Group = long_group), numbers(13, 1e3), data.frame(id = id)),
+    # sixteen wide numbers: too wide for anything
+    wide = cbind(data.frame(Group = rep(c("A", "B"), each = n / 2)), numbers(16, 1e5), data.frame(id = id))
+  )
+  topics <- intersect(c("Subject", "Group"), names(d))
+  if (length(topics)) attr(d, "tabtibble_topic_layout") <- "auto"
+  list(d = d, topics = topics)
+}
+page_letter <- "#set page(paper: \"us-letter\", margin: 1in)"
+
+test_that("a wrapper takes the first step its tables pass, in order", {
+  skip_typst_compile_tests()
+  expected <- data.frame(
+    kind = c("narrow", "numbers", "heading", "heading_wide", "wide"),
+    step = c(1L, 2L, 3L, 4L, 5L),
+    orientation = c("portrait", "landscape", "portrait", "landscape", "landscape"),
+    form = c(0L, 0L, 1L, 1L, 1L),
+    overruns = c("false", "false", "false", "false", "true")
+  )
+  for (i in seq_len(nrow(expected))) {
+    fx <- page_fixture(expected$kind[[i]])
+    res <- compile_typst_pages(typst_page_document(list(fx$d), list(fx$topics), page = page_letter))
+    expect_identical(
+      res$decisions[c("step", "orientation", "form", "overruns")],
+      expected[i, c("step", "orientation", "form", "overruns")],
+      ignore_attr = TRUE
+    )
+    # Every page with the table's rows has the orientation decided, and the
+    # document is, word for word and place for place, the one with the table
+    # forced to the decided form on a page of the decided orientation. (The
+    # last resort here leaves no topic column a column, so its plain cells
+    # are the forced form's.)
+    landscape <- expected$orientation[[i]] == "landscape"
+    expect_true(all(table_landscape(res, fx$d$id) == landscape))
+    forced <- fx$d
+    if (length(fx$topics)) attr(forced, "tabtibble_topic_layout") <- form_layout(expected$form[[i]], 1L)
+    figure <- c(
+      "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [Table 1], [",
+      typst_table_source(forced, fx$topics),
+      "])"
+    )
+    alone <- compile_typst(c(
+      page_letter, "#set text(size: 10pt)", "#show figure: set block(breakable: true)", "Text before the tables.", "",
+      if (landscape) c("#page(flipped: true)[", figure, "]") else figure,
+      "Text after the tables."
+    ))
+    expect_silent_typst_compile(alone)
+    expect_identical(word_places(res$pages), word_places(alone$pages))
+    expect_identical(res$landscape, alone$landscape)
+  }
+})
+
+# A table with a note on some rows, which wraps on a portrait page.
+notes_table <- function(n = 40, share = 4, words = 18, seed_words = 7) {
+  lorem <- strsplit("lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor", " ")[[1]]
+  note <- vapply(seq_len(n), function(i) {
+    if (i %% share != 0) return("")
+    paste(rep(lorem, 4)[seq_len(4 + (i * seed_words) %% words)], collapse = " ")
+  }, "")
+  data.frame(
+    Subject = rep(sprintf("S%02d", seq_len(n / 5)), each = 5), a = seq_len(n), b = round(seq_len(n) * 3.7, 1),
+    note = note, id = sprintf("r%03d", seq_len(n))
+  )
+}
+
+# What the wrapper's functions measure of each table, against the whole
+# table measured: the height and whether it fits, at the text width of the
+# page as it is and flipped. One line per table and page.
+measure_lines <- function(n_members) {
+  c(
+    "#pagebreak()",
+    "#context for (k, m) in members.enumerate(start: 1) {",
+    "  let p = tabtibble-page-prep(m, m.first)",
+    "  for (side, area) in ((\"home\", tabtibble-page-area(false)), (\"other\", tabtibble-page-area(true))) {",
+    "    let tried = tabtibble-page-try(m, p, m.first, area, height: true)",
+    "    let whole = measure(width: area.width, p.whole).height",
+    "    let probe = tabtibble-page-probe-fits(m, m.first, area)",
+    "    [#(\"M\" + str(k) + \"-\" + side + \"=\" + repr(p.staged) + \"/\" + str(calc.round(tried.height.pt(), digits: 3)) + \"/\"",
+    "      + str(calc.round(whole.pt(), digits: 3)) + \"/\" + repr(tried.fits) + \"/\" + repr(probe))]",
+    "    linebreak()",
+    "  }",
+    "}"
+  )
+}
+
+measured <- function(tables, topic_cols, page = page_letter) {
+  doc <- typst_page_document(tables, topic_cols, page = page)
+  members <- sprintf("#let members = (%s)", paste0("tabtibble-page-member-", seq_along(tables), ",", collapse = " "))
+  open <- grep("^#tabtibble-page\\(", doc)
+  compiled <- compile_typst(c(doc[seq_len(open - 1)], members, measure_lines(length(tables))))
+  expect_silent_typst_compile(compiled)
+  said <- compiled$pages[[length(compiled$pages)]]$text
+  pattern <- "^M([0-9]+)-(home|other)=([a-z]+)/([0-9.]+)/([0-9.]+)/([a-z]+)/([a-z]+)$"
+  expect_true(all(grepl(pattern, said)))
+  data.frame(
+    table = as.integer(sub(pattern, "\\1", said)), side = sub(pattern, "\\2", said),
+    staged = sub(pattern, "\\3", said) == "true",
+    height = as.numeric(sub(pattern, "\\4", said)), whole = as.numeric(sub(pattern, "\\5", said)),
+    fits = sub(pattern, "\\6", said) == "true", probe = sub(pattern, "\\7", said) == "true"
+  )
+}
+
+test_that("the heights and fits the decision is made from are those of the whole table, measured", {
+  skip_typst_compile_tests()
+  # A grid of tables: notes of every share and length, with and without a
+  # topic column, and numbers in ones that do not wrap.
+  tables <- list()
+  topics <- list()
+  for (share in c(1, 3)) {
+    for (words in c(6, 18, 40)) {
+      for (topic in c(TRUE, FALSE)) {
+        d <- notes_table(share = share, words = words)
+        if (topic) attr(d, "tabtibble_topic_layout") <- "auto"
+        tables[[length(tables) + 1]] <- d
+        topics[[length(topics) + 1]] <- if (topic) "Subject" else character(0)
+      }
+    }
+  }
+  for (k in c(4, 9, 12)) {
+    tables[[length(tables) + 1]] <- page_fixture("numbers")$d[seq_len(k)]
+    topics[[length(topics) + 1]] <- character(0)
+  }
+  for (page in c(page_letter, "#set page(paper: \"a4\", margin: (left: 10%, right: 2cm, top: 1in, bottom: 5%), columns: 2)")) {
+    m <- measured(tables, topics, page)
+    expect_true(all(m$staged))
+    expect_identical(m$height, m$whole)
+    expect_identical(m$fits, m$probe)
+  }
+})
+
+test_that("a table the decision cannot read cell by cell is measured whole", {
+  skip_typst_compile_tests()
+  d <- notes_table(share = 2, words = 30)
+  widths <- d
+  attr(widths, "tabtibble_widths") <- c(Subject = "auto", a = "2cm", b = "auto", note = "auto", id = "auto")
+  raw <- d
+  raw$a <- sprintf("#table.cell(fill: none)[%d]", raw$a)
+  attr(raw, "tabtibble_typst_raw") <- "a"
+  cases <- list(
+    widths = list(tables = list(widths), page = page_letter),
+    gutter = list(tables = list(d), page = c(page_letter, "#set table(column-gutter: 4pt)")),
+    inset = list(tables = list(d), page = c(page_letter, "#set table(inset: (x: 3pt, top: 1pt, bottom: 5pt))")),
+    raw = list(tables = list(raw), page = page_letter)
+  )
+  for (nm in names(cases)) {
+    cs <- cases[[nm]]
+    m <- measured(cs$tables, list(character(0)), cs$page)
+    if (nm == "inset") {
+      # A dictionary of lengths is read; it is staged and exact.
+      expect_true(all(m$staged))
+      expect_identical(m$height, m$whole)
+    } else {
+      expect_false(any(m$staged), label = nm)
+    }
+    expect_identical(m$fits, m$probe)
+    # And the decision taken is the one the whole measure gives: the
+    # document compiles silently with the table on pages of one orientation.
+    res <- compile_typst_pages(typst_page_document(cs$tables, list(character(0)), page = cs$page))
+    on <- table_landscape(res, d$id)
+    expect_true(length(on) > 0 && length(unique(on)) == 1)
+    expect_identical(on[[1]], res$decisions$orientation == "landscape")
+  }
+})
+
+test_that("the wrap limit compares the table's height at the portrait and at the landscape width", {
+  skip_typst_compile_tests()
+  d <- notes_table(share = 3, words = 30)
+  m <- measured(list(d), list(character(0)))
+  ratio <- m$height[m$side == "home"] / m$height[m$side == "other"]
+  expect_gt(ratio, 1)
+  decide <- function(limit) {
+    compile_typst_pages(typst_page_document(list(d), page = page_letter, limit = limit))$decisions
+  }
+  expect_identical(decide(ratio * 1.001)[c("step", "orientation")], data.frame(step = 1L, orientation = "portrait"), ignore_attr = TRUE)
+  expect_identical(decide(ratio * 0.999)[c("step", "orientation")], data.frame(step = 2L, orientation = "landscape"), ignore_attr = TRUE)
+  # The default is the ratio of the text heights, 9in to 6.5in here.
+  expected <- if (ratio <= 9 / 6.5) "portrait" else "landscape"
+  expect_identical(decide(NULL)$orientation, expected)
+  # Convergence: across the boundary of the limit and of the page's width,
+  # every document compiles without a word (compile_typst_pages() checks)
+  # and its decision is the one its measures give.
+  for (limit in ratio * c(0.98, 0.995, 1, 1.005, 1.02)) {
+    expect_identical(decide(limit)$orientation, if (ratio <= limit + 1e-9) "portrait" else "landscape")
+  }
+  for (width in c(7.5, 8, 8.5, 9, 9.5, 10)) {
+    page <- sprintf("#set page(width: %sin, height: 11in, margin: 1in)", width)
+    res <- compile_typst_pages(typst_page_document(list(d), page = page))
+    expect_true(all(table_landscape(res, d$id) == (res$decisions$orientation == "landscape")))
+  }
+})
+
+test_that("a page asked to be portrait or landscape is that page, with the first form that fits there", {
+  skip_typst_compile_tests()
+  fx <- page_fixture("heading")
+  for (asked in c("portrait", "landscape")) {
+    res <- compile_typst_pages(typst_page_document(list(fx$d), list(fx$topics), page = page_letter, asked = asked))
+    expect_identical(res$decisions$orientation, asked)
+    expect_true(all(table_landscape(res, fx$d$id) == (asked == "landscape")))
+  }
+  # In landscape the group is a column only where it fits: here it does not.
+  expect_identical(
+    compile_typst_pages(typst_page_document(list(fx$d), list(fx$topics), page = page_letter, asked = "landscape"))$decisions$form,
+    1L
+  )
+  # A document whose page is landscape is home: "auto" never flips it, and
+  # takes the first form that fits there.
+  res <- compile_typst_pages(typst_page_document(list(page_fixture("numbers")$d), page = c(page_letter, "#set page(flipped: true)")))
+  expect_identical(res$decisions[c("step", "orientation")], data.frame(step = 1L, orientation = "landscape"), ignore_attr = TRUE)
+  expect_true(all(res$landscape))
+})
+
+test_that("the tables of one wrapper decide once, together", {
+  skip_typst_compile_tests()
+  # Four tables with the same columns: alone, the three with short notes stay
+  # portrait, and the one with a note of a word too long for the column a
+  # portrait page gives it goes landscape.
+  members <- list(
+    notes_table(share = 5, words = 6), notes_table(share = 7, words = 5),
+    notes_table(share = 4, words = 6), notes_table(share = 6, words = 6)
+  )
+  members[[3]]$note[[8]] <- paste("see", strrep("verylongword", 6))
+  for (i in seq_along(members)) members[[i]]$id <- sprintf("m%dr%03d", i, seq_len(nrow(members[[i]])))
+  alone <- vapply(members, function(d) {
+    compile_typst_pages(typst_page_document(list(d), page = page_letter))$decisions$orientation
+  }, character(1))
+  expect_identical(alone, c("portrait", "portrait", "landscape", "portrait"))
+  res <- compile_typst_pages(typst_page_document(members, page = page_letter, between = "#block[A footnote.]"))
+  expect_identical(res$decisions$orientation, rep("landscape", 4))
+  expect_identical(res$decisions$step, rep(2L, 4))
+  for (d in members) expect_true(all(table_landscape(res, d$id)))
+  # The footnotes are inside the wrapper, on its pages.
+  footnote_pages <- which(vapply(res$pages, function(p) "footnote." %in% p$text, logical(1)))
+  expect_true(all(res$landscape[footnote_pages]))
+})
+
+test_that("a wrapper inside a container is Typst's compile error when it flips the page, and nothing when it does not", {
+  skip_typst_compile_tests()
+  inside <- function(d) {
+    doc <- typst_page_document(list(d), page = page_letter)
+    open <- grep("^#tabtibble-page\\(", doc)
+    close <- max(which(doc == "]"))
+    compile_typst(c(doc[seq_len(open - 1)], "#block[", doc[open:close], "]", doc[-seq_len(close)]))
+  }
+  portrait <- inside(page_fixture("narrow")$d)
+  expect_silent_typst_compile(portrait)
+  landscape <- inside(page_fixture("numbers")$d)
+  expect_true(landscape$status != 0L)
+  expect_match(paste(landscape$output, collapse = " "), "not allowed inside of containers")
+})
+
+test_that("the page settings of a printed tab_tibble are checked, with errors that say what is allowed", {
+  expect_identical(resolve_typst_page(NULL), "none")
+  for (page in c("none", "auto", "portrait", "landscape")) expect_identical(resolve_typst_page(page), page)
+  for (bad in list("Auto", c("auto", "none"), NA_character_, 1, TRUE)) {
+    expect_error(resolve_typst_page(bad), "must be one of \"none\", \"auto\", \"portrait\" or \"landscape\"", fixed = TRUE)
+  }
+  expect_identical(resolve_typst_page_limit(NULL), "auto")
+  expect_identical(resolve_typst_page_limit(1.5), "1.5")
+  expect_identical(resolve_typst_page_limit(2L), "2")
+  for (bad in list(0, -1, Inf, NA_real_, c(1, 2), "1.4")) {
+    expect_error(resolve_typst_page_limit(bad), "must be a single positive, finite number", fixed = TRUE)
+  }
+})
+
+page_tab_tibble <- function(page = NULL, limit = NULL) {
+  x <- data.frame(caption = c("First table", "Second table"), label = c("first", "second"))
+  x$table <- list(data.frame(Arm = c("A", "A", "B"), v = 1:3), data.frame(Arm = c("C", "D"), v = 4:5))
+  x$topic_cols <- list("Arm", "Arm")
+  x <- new_tab_tibble(x)
+  attr(x, "tabtibble_page") <- page
+  attr(x, "tabtibble_page_limit") <- limit
+  x
+}
+printed <- function(x, ...) {
+  with_tabtibble_auto_asis(TRUE, with_tabtibble_render_mode("quarto", with_tabtibble_backend("typst", {
+    strsplit(unclass(knit_print(x, ...)), "\n", fixed = TRUE)[[1]]
+  })))
+}
+
+test_that("\"none\", the default, prints a tab_tibble as it was printed before", {
+  none <- printed(page_tab_tibble())
+  expect_identical(printed(page_tab_tibble("none")), none)
+  expect_false(any(grepl("tabtibble-page", none)))
+  # One table after another, each in its div.
+  expect_identical(sum(none == "```{=typst}"), 4L)
+})
+
+test_that("a wrapper encloses the tables and their suffixes, each table a slot in its div", {
+  out <- printed(page_tab_tibble("auto", 1.25), tab_suffix = c("\n\nNote one.\n\n", "\n\nNote two.\n\n"))
+  open <- which(startsWith(out, "#tabtibble-page("))
+  expect_identical(out[open], "#tabtibble-page((tabtibble-page-member-1, tabtibble-page-member-2,), asked: \"auto\", limit: 1.25)[")
+  close <- which(out == "]")
+  expect_length(close, 1L)
+  slots <- grep("<tabtibble-page-slot>$", out)
+  expect_identical(out[slots], c("#metadata(0)<tabtibble-page-slot>", "#metadata(1)<tabtibble-page-slot>"))
+  divs <- which(startsWith(out, "::: {#tbl-"))
+  expect_identical(out[divs], c("::: {#tbl-first}", "::: {#tbl-second}"))
+  notes <- which(out %in% c("Note one.", "Note two."))
+  expect_true(all(open < divs & divs < slots & slots < notes & notes < close))
+  # The members are defined before the wrapper, with their labels.
+  expect_true(all(c("#let tabtibble-page-member-1 = {", "#let tabtibble-page-member-2 = {") %in% out[seq_len(open)]))
+  expect_true(any(grepl("caption: \"First table\", label: \"tbl-first\",", out[seq_len(open)], fixed = TRUE)))
+  # The tab_tibble's own attributes, or the arguments, give the setting.
+  opening <- function(out) out[startsWith(out, "#tabtibble-page(")]
+  expect_identical(opening(printed(page_tab_tibble("landscape"))),
+    "#tabtibble-page((tabtibble-page-member-1, tabtibble-page-member-2,), asked: \"landscape\", limit: auto)[")
+  expect_identical(opening(printed(page_tab_tibble(), typst_page = "portrait")),
+    "#tabtibble-page((tabtibble-page-member-1, tabtibble-page-member-2,), asked: \"portrait\", limit: auto)[")
+})
+
+test_that("tab_suffix is one string for all tables or one for each", {
+  out <- printed(page_tab_tibble(), tab_suffix = c("\nS1\n", "\nS2\n"))
+  expect_true(all(c("S1", "S2") %in% out))
+  expect_error(printed(page_tab_tibble(), tab_suffix = c("a", "b", "c")), "one string for each table", fixed = TRUE)
+  expect_error(printed(page_tab_tibble(), tab_suffix = 1), "one string for each table", fixed = TRUE)
+  expect_error(printed(page_tab_tibble("Landscape")), "must be one of", fixed = TRUE)
+  expect_error(printed(page_tab_tibble("auto", 0)), "positive, finite", fixed = TRUE)
+  expect_error(printed(page_tab_tibble("auto"), typst_top_level = NA), "single TRUE or FALSE", fixed = TRUE)
+})
+
+test_that("a caller that does not print at the top level gets the tables without a wrapper, and a message", {
+  none <- printed(page_tab_tibble())
+  expect_message(
+    out <- printed(page_tab_tibble("auto"), typst_top_level = FALSE),
+    class = "tabtibble_message_typst_page_not_top_level"
+  )
+  expect_identical(out, none)
+  # A print_fun: tabtibble does not write the tables, so it cannot wrap them.
+  expect_message(
+    printed(page_tab_tibble("auto"), print_fun = function(x, caption, ...) cat("[table]\n")),
+    class = "tabtibble_message_typst_page_unavailable"
+  )
+  # Outside Quarto, or with another backend, there is no Typst to wrap.
+  expect_silent(with_tabtibble_auto_asis(TRUE, with_tabtibble_render_mode("quarto", with_tabtibble_backend("markdown", {
+    knit_print(page_tab_tibble("auto"))
+  }))))
+})

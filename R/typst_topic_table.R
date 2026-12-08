@@ -1467,10 +1467,12 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
   })
 
   # The words of each column that is not a topic column: what a page wrapper
-  # checks the column's width against (see `.typst_page_member()`).
+  # checks the column's width against (see `.typst_page_member()`). A raw
+  # column's cells are markup, which has no words to cut out of the text, so
+  # only its name's words are checked.
   data_words <- vapply(
     data_cols,
-    function(cn) .typst_topic_words(c(escape_typst(cn), .typst_column_text(x[[cn]], cn %in% raw_cols))),
+    function(cn) .typst_topic_words(c(escape_typst(cn), if (!(cn %in% raw_cols)) .typst_column_text(x[[cn]]))),
     character(1),
     USE.NAMES = FALSE
   )

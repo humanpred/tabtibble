@@ -134,7 +134,8 @@ typst_table_document <- function(x, topic_cols = character(0), page = "#set page
 #
 # @returns A list of `status` and `output` (see `run_typst_compile()`), and
 #   `pages`: `pdftools::pdf_data()` of the PDF, one data.frame of words per
-#   page, or `NULL` when the compile failed.
+#   page, or `NULL` when the compile failed; and `landscape`, whether each
+#   page is wider than it is tall.
 compile_typst <- function(lines) {
   dir <- tempfile("tabtibble-typst-")
   dir.create(dir)
@@ -143,7 +144,11 @@ compile_typst <- function(lines) {
   pdf <- file.path(dir, "fixture.pdf")
   writeLines(enc2utf8(lines), typ, useBytes = TRUE)
   compiled <- run_typst_compile(typ, pdf)
-  compiled$pages <- if (compiled$status == 0L && file.exists(pdf)) pdftools::pdf_data(pdf)
+  if (compiled$status == 0L && file.exists(pdf)) {
+    compiled$pages <- pdftools::pdf_data(pdf)
+    sizes <- pdftools::pdf_pagesize(pdf)
+    compiled$landscape <- sizes$width > sizes$height
+  }
   compiled
 }
 
