@@ -56,22 +56,31 @@
 # `.typst_topic_table()`).
 #
 # That width is the widest cell of each column, with the heading lines
-# across all of them, so it is measured on a table of one row whose cell in
-# each column is a stack of the column's cells, and whose one spanning cell
-# is a stack of the heading lines (`tabtibble-topic-width`). Typst sizes
-# that table's columns as it sizes the whole table's (the same insets, fixed
-# widths and spanning cells), and lays each cell out once, not once to size
-# its column and once more for its row, with no row to build for each of
-# them.
+# across all of them, so it is measured on a table of the column header and
+# of one row for all the others: under the column header as the table has
+# it, one spanning cell that is a stack of the heading lines (in a table
+# that has any), and one row whose cell in each column is a stack of the
+# column's cells (`tabtibble-topic-width`). Typst sizes that table's columns
+# as it sizes the whole table's (the same insets, fixed widths and spanning
+# cells), and lays each cell out once, not once to size its column and once
+# more for its row, with no row to build for each of them.
+#
+# A document can give the cells of a row a text of their own (`#show
+# table.cell.where(y: 0): strong` for the column header), and a cell is as
+# wide as its text in its row. The column header is in the row it has in
+# the table, so a rule for it is a rule for it here, and for nothing else.
+# The heading lines are all in the row of the first one, and the cells of
+# the other rows all in the first of those rows: what a document sets for a
+# row further down by the row's number is not what they are measured with.
 #
 # The cells are read from the table itself (`tabtibble-topic-cells`, from
-# `whole.children`): the column header's and the heading lines' from their
-# `table.header`, a rule skipped, a cell in the column it is in by its place
-# in the row. Typst holds a plain cell as a `table.cell` with nothing but
-# its body. A cell with anything else set that is not a heading line as this
-# package writes one (across all the columns, with its alignment) can only
-# come from a raw column and can be anything: a table with one has no cells
-# to give (`none`), and is measured whole.
+# `whole.children`): the column header as it is (the `table.header` of the
+# first level), the heading lines from theirs, a rule skipped, a cell in the
+# column it is in by its place in the row. Typst holds a plain cell as a
+# `table.cell` with nothing but its body. A cell with anything else set that
+# is not a heading line as this package writes one (across all the columns,
+# with its alignment) can only come from a raw column and can be anything: a
+# table with one has no cells to give (`none`), and is measured whole.
 #
 # @returns A character vector of Typst source lines.
 # @keywords internal
@@ -79,32 +88,40 @@
   c(
     "#let tabtibble-topic-cells(whole) = {",
     "  let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }",
+    "  let head = ()",
     "  let columns = range(count).map(column => ())",
     "  let lines = ()",
     "  let column = 0",
-    "  let cells = whole.children.map(child => if child.func() == table.header { child.children } else { (child,) })",
-    "  for cell in cells.flatten() {",
-    "    if cell.func() in (table.hline, table.vline) { continue }",
-    "    let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
-    "    if fields == (\"body\",) {",
-    "      columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
-    "      column = calc.rem(column + 1, count)",
-    "    } else if (cell.at(\"colspan\", default: 1) == count",
-    "      and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
-    "      lines.push(cell.body)",
-    "    } else {",
-    "      return none",
+    "  for child in whole.children {",
+    "    let header = child.func() == table.header",
+    "    if header and child.at(\"level\", default: 1) == 1 {",
+    "      head.push(child)",
+    "      continue",
+    "    }",
+    "    for cell in if header { child.children } else { (child,) } {",
+    "      if cell.func() in (table.hline, table.vline) { continue }",
+    "      let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
+    "      if fields == (\"body\",) {",
+    "        columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
+    "        column = calc.rem(column + 1, count)",
+    "      } else if (cell.at(\"colspan\", default: 1) == count",
+    "        and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
+    "        lines.push(cell.body)",
+    "      } else {",
+    "        return none",
+    "      }",
     "    }",
     "  }",
-    "  (columns: columns, lines: lines)",
+    "  (head: head, columns: columns, lines: lines)",
     "}",
     "#let tabtibble-topic-width(whole) = {",
     "  let cells = tabtibble-topic-cells(whole)",
     "  if cells == none { return measure(whole).width }",
     "  measure(table(",
     "    columns: whole.columns,",
+    "    ..cells.head,",
+    "    ..if cells.lines.len() > 0 { (table.cell(colspan: cells.columns.len(), stack(..cells.lines)),) },",
     "    ..cells.columns.map(column => stack(..column)),",
-    "    table.cell(colspan: cells.columns.len(), stack(..cells.lines)),",
     "  )).width",
     "}"
   )
@@ -873,7 +890,9 @@ resolve_typst_caption <- function(caption = NULL) {
 #' attribute of `x` gives another, as a single string, or `""` for no mark:
 #' a repeated value is then the value alone. The mark costs a table nothing:
 #' with the mark every row is as tall, and every page holds the same rows,
-#' as without it, and no table is refused because of it.
+#' as without it, and no table is refused because of it. (The last point
+#' below has the one exception to the rows, in a document with rules for
+#' rows by their number.)
 #'
 #' * A repeat shows the mark only where that adds no line: where the text
 #'   with the mark takes no more lines, in the width the text has, than the
@@ -889,6 +908,22 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   column a share of its width (a `"tabtibble_widths"` value such as
 #'   `"40%"` or `"2fr"`), in which a mark is shown where it happens to fit.
 #'   The room is given to all of a table's marks or to none.
+#' * Whether a table has that room is judged with the column header in its
+#'   row, with every heading line in the row of the first one, and with
+#'   every other cell in the first row under the column header. So a rule of
+#'   the document for the column header's row (`#show
+#'   table.cell.where(y: 0): strong`) is taken as it applies, and a rule for
+#'   a row further down by the row's number (every other row, or the last
+#'   one) is not. That is the limit of the judgement, and what it costs
+#'   depends on what such a rule does to the width of a cell. Where the
+#'   cells are narrower in their rows than they would be in the first one,
+#'   a table with room can go without asking for it, and repeats are shown
+#'   without their mark. Where they are wider, a table can ask for room it
+#'   has not: Typst then narrows its columns as it does those of any table
+#'   wider than its place, and a cell can wrap that does not without the
+#'   mark. Nothing is refused or runs out of the table in either case;
+#'   `"tabtibble_topic_continued"` of `""` keeps the layout from depending
+#'   on it.
 #'
 #' Topic columns and the mark cost compile time. Of a long listing, a table
 #' with its topic columns as columns takes about one and a half times as
