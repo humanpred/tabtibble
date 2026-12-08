@@ -145,22 +145,20 @@ test_that("what a topic cell shows does not change the layout", {
   d <- data.frame(T1 = rep(long_value(1:8), each = 3), x = sprintf("x%d", 1:24), id = sprintf("r%03d", 1:24))
   attr(d, "tabtibble_widths") <- c(x = "1.2cm", id = "1.2cm")
   src <- typst_table_document(d, "T1", page = "#set page(width: 7cm, height: 6.2cm, margin: 0.8cm)")
-  moved <- "  prev == none or prev.page != pos.page or pos.y < prev.y"
-  expect_identical(sum(src == moved), 1L)
   # Where every row is: with the repeat decided by the layout, with it shown
   # in every cell, and with it shown in none.
   decided <- row_places(src, d$id)
   expect_identical(decided$id, d$id)
   expect_gt(max(decided$page), 3)
-  expect_identical(row_places(replace(src, src == moved, "  true"), d$id), decided)
-  expect_identical(row_places(replace(src, src == moved, "  false"), d$id), decided)
+  expect_identical(row_places(tell_repeats(src, TRUE), d$id), decided)
+  expect_identical(row_places(tell_repeats(src, FALSE), d$id), decided)
   # The same for a table with room for its marks, whose repeats show them.
   d <- subject_groups(c(10, 10))
   src <- typst_table_document(d, "Subject", page = seven_row_page)
   decided <- row_places(src, d$id)
   expect_identical(decided$page, rep(1:3, times = c(7, 7, 6)))
-  expect_identical(row_places(replace(src, src == moved, "  true"), d$id), decided)
-  expect_identical(row_places(replace(src, src == moved, "  false"), d$id), decided)
+  expect_identical(row_places(tell_repeats(src, TRUE), d$id), decided)
+  expect_identical(row_places(tell_repeats(src, FALSE), d$id), decided)
 })
 
 # The first line a refused table's compile prints, with every measured
@@ -527,13 +525,11 @@ test_that("a repeated topic value, hidden and shown, takes every text as the cha
   # A group of two rows for each text, each a document of one page. The
   # second row's cell holds the text hidden, and shows it over the hidden
   # copy when it starts a page.
-  moved <- "  prev == none or prev.page != pos.page or pos.y < prev.y"
   ids <- sprintf("r%03d", seq_along(markup_triggers))
   tables <- lapply(seq_along(markup_triggers), function(k) {
     d <- data.frame(topic = rep(markup_triggers[[k]], 2), id = c(sprintf("q%03d", k), ids[[k]]))
     attr(d, "tabtibble_topic_continued") <- ""
     src <- typst_table_document(d, "topic", page = "#set page(width: 16cm, height: 10cm, margin: 0.8cm)")
-    expect_identical(sum(src == moved), 1L)
     src
   })
   # As written: the hidden text compiles, and the second row shows its id
@@ -548,7 +544,7 @@ test_that("a repeated topic value, hidden and shown, takes every text as the cha
   )
   expect_identical(second_rows, rep("", length(ids)))
   # Made to show its repeat, as if it started a page: the text as given.
-  shown <- compile_typst(unlist(lapply(tables, function(src) replace(src, src == moved, "  true"))))
+  shown <- compile_typst(unlist(lapply(tables, function(src) tell_repeats(src, TRUE))))
   expect_silent_typst_compile(shown)
   second_rows <- vapply(
     seq_along(ids),
@@ -562,14 +558,12 @@ test_that("the continuation mark shows every text as the characters given", {
   skip_typst_compile_tests()
   # One table of two rows for each mark, each a document of one page; the
   # second row's cell is made to show its repeat, as if it started a page.
-  moved <- "  prev == none or prev.page != pos.page or pos.y < prev.y"
   ids <- sprintf("r%03d", seq_along(markup_triggers))
   tables <- lapply(seq_along(markup_triggers), function(k) {
     d <- data.frame(topic = c("value", "value"), id = c(sprintf("q%03d", k), ids[[k]]))
     attr(d, "tabtibble_topic_continued") <- markup_triggers[[k]]
     src <- typst_table_document(d, "topic", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")
-    expect_identical(sum(src == moved), 1L)
-    replace(src, src == moved, "  true")
+    tell_repeats(src, TRUE)
   })
   # Compiled as one: each document's page setup starts a new page.
   compiled <- compile_typst(unlist(tables))
@@ -890,4 +884,85 @@ test_that("across page sizes a table is refused or laid out with the mark exactl
   expect_identical(sum(refused), 4L)
   expect_identical(sum(repeats), 91L)
   expect_identical(sum(marks), 18L)
+})
+
+test_that("tables that follow each other in a document each repeat their own values, on pages they share", {
+  skip_typst_compile_tests()
+  # Three tables, one after the other, each in a breakable figure: topic
+  # column; heading line over a topic column; heading line, without a mark.
+  # A table finds the rows that start a page among its own rows only.
+  by_subject <- subject_groups(c(5, 4))
+  by_subject$id <- sprintf("a%03d", 1:9)
+  by_group <- data.frame(
+    Part = rep(c("P1", "P2"), times = c(6, 3)),
+    Group = rep(c("G1", "G2", "G1"), times = c(4, 2, 3)),
+    dose = sprintf("d%d", sequence(c(4, 2, 3))),
+    id = sprintf("b%03d", 1:9)
+  )
+  attr(by_group, "tabtibble_topic_layout") <- c("header", "column")
+  attr(by_group, "tabtibble_topic_labels") <- TRUE
+  by_arm <- data.frame(Arm = rep(c("X1", "X2"), times = c(8, 4)), visit = sprintf("v%d", sequence(c(8, 4))), id = sprintf("c%03d", 1:12))
+  attr(by_arm, "tabtibble_topic_layout") <- "header"
+  attr(by_arm, "tabtibble_topic_continued") <- ""
+  compiled <- compile_typst(c(
+    typst_table_document(by_subject, "Subject", page = seven_row_page),
+    # Without the page setup, which would start a new page.
+    typst_table_document(by_group, c("Part", "Group"))[-(1:3)],
+    typst_table_document(by_arm, "Arm")[-(1:3)]
+  ))
+  expect_silent_typst_compile(compiled)
+  pages <- compiled$pages
+  # Each table has a word in its column header that the others have not.
+  rows_by_subject <- expect_topic_lines(
+    table_parts(pages, "Subject", c("Group", "visit")), by_subject, "Subject", continued = "(continued)"
+  )
+  rows_by_group <- expect_topic_lines(
+    table_parts(pages, "Group", c("Subject", "visit")), by_group, c("Part", "Group"),
+    continued = "(continued)", heading = 1L, labels = TRUE
+  )
+  rows_by_arm <- expect_topic_lines(table_parts(pages, "visit", c("Subject", "Group")), by_arm, "Arm", continued = "", heading = 1L)
+  # Every table runs over a page break, and starts on the page the one
+  # before it ends on.
+  expect_identical(rows_by_subject, c(7L, 2L))
+  expect_identical(sum(rows_by_group), 9L)
+  expect_gt(length(rows_by_group), 1L)
+  expect_identical(sum(rows_by_arm), 12L)
+  expect_gt(length(rows_by_arm), 1L)
+  expect_true(any(pages_with(pages, by_subject) & pages_with(pages, by_group)))
+  expect_true(any(pages_with(pages, by_group) & pages_with(pages, by_arm)))
+  # The marked tables have repeats to mark, the second one in its heading
+  # line and in its column.
+  expect_identical(sum(word_places(table_parts(pages, "Subject", c("Group", "visit")))$text == "(continued)"), 1L)
+  expect_gte(sum(word_places(table_parts(pages, "Group", c("Subject", "visit")))$text == "(continued)"), 2L)
+  expect_identical(sum(word_places(table_parts(pages, "visit", c("Subject", "Group")))$text == "(continued)"), 0L)
+})
+
+test_that("a table gives its marks room from one page width on, and compiles without a word on either side of it", {
+  skip_typst_compile_tests()
+  d <- subject_groups(c(10, 10))
+  # With room for its marks this table is 121.611pt wide. It asks for the
+  # room when the page has at least 0.01pt more than that between its
+  # margins of 20pt: the widths here go across that in steps of 0.005pt.
+  spare <- seq(-0.0475, 0.0525, by = 0.005)
+  asked <- logical(length(spare))
+  heights <- c("page", "text", "y")
+  for (k in seq_along(spare)) {
+    page <- sprintf("#set page(width: %.4fpt, height: 6.4cm, margin: 20pt)", 121.611 + 40 + spare[[k]])
+    pages <- compile_typst_table(d, "Subject", page = page)
+    places <- word_places(pages, drop = "(continued)")
+    # The subject's column is 43pt wide for its header and 71pt for its
+    # marked values.
+    asked[[k]] <- subject_column_width(places) > 57
+    # With the room every repeat has its mark, and without it none has.
+    expect_identical(
+      expect_topic_lines(pages, d, "Subject", continued = if (asked[[k]]) "(continued)" else ""),
+      c(7L, 7L, 6L)
+    )
+    # The rows are at the same heights at every width.
+    if (k == 1) {
+      first_places <- places
+    }
+    expect_identical(places[heights], first_places[heights])
+  }
+  expect_identical(asked, spare > 0.01)
 })
