@@ -30,18 +30,23 @@
   * `"auto"` for some topic columns with `"column"` or `"header"` for
     others is an error.
   * Finding the form costs compile time: a long listing takes about a
-    fifth longer with `"auto"` than with the layout it ends in, and nearer
-    a third where two forms had to be tried first. For example, under
-    Typst 0.15.1 a listing of 3,000 rows with two topic columns and five
-    numeric columns compiles in 6.4 s with `"column"` and in 7.6 s with
-    `"auto"`; one with twelve numeric columns and subjects of one long
-    word, which ends with both topic columns in the heading line, in 9.9 s
-    with `"header"` and in 12.7 s with `"auto"`.
+    fifth longer with `"auto"` than with the layout it ends in, and about
+    a third longer where two forms had to be tried first, under Typst
+    0.14.2 and under 0.15.1. For example, a listing of 3,000 rows with two
+    topic columns and five numeric columns compiled
+    * under Typst 0.15.1 in 6.4 s with `"column"` and in 7.6 s with
+      `"auto"`; one with twelve numeric columns and subjects of one long
+      word, which ends with both topic columns in the heading line, in
+      9.9 s with `"header"` and in 12.7 s with `"auto"`;
+    * under Typst 0.14.2, on another machine, in 5.7 s and 6.4 s, and in
+      8.4 s and 10.8 s.
 * Every table with topic columns now says which form it has, in one
   element of metadata, which shows nothing and which a program can ask
   for (`query(<tabtibble-topic-form>)` in Typst, `typst query` from
   outside): the table's caption, the layout asked for, and the names of
   the topic columns in the heading line and of those shown as columns.
+  The table's label is not in it: the table is not given its label, which
+  Quarto writes with the figure around the table.
 * The Typst source of a table with topic columns is written differently,
   with the same output: the table's data once (each topic column's
   distinct values, and the rows), and one function that builds the table
