@@ -1,3 +1,60 @@
+# tabtibble 0.0.2.9004
+
+* A printed `tab_tibble` (through its `"tabtibble_page"` attribute) or
+  `tab_list` (the `typst_page` argument of `knit_print()`) can choose the
+  orientation of the pages its tables are on, under Quarto with the
+  `"typst"` backend: `"auto"`, `"portrait"` or `"landscape"`; `"none"`, the
+  default, prints as before. It is decided once for all the tables of the
+  printed `tab_tibble`, when the document is compiled, from the page's
+  settings and from measuring the tables. With `"auto"` the tables are on
+  the first of: the document's own page, every topic column a column,
+  where nothing is too narrow and the tables are no more than
+  `"tabtibble_page_limit"` times as tall as on the page turned (by default
+  the ratio of the two pages' text heights: no more pages than turned);
+  the page turned, every topic column a column; the document's page with
+  the fewest topic columns in the heading line; the page turned with them;
+  and as a last resort the page turned with every topic column in the
+  heading line and nothing refused, what is too wide running over. A
+  document whose page is already landscape is never turned. `"portrait"`
+  and `"landscape"` give the orientation, and the form is still found by
+  measuring. Each wrapper records what it decided in one element of
+  metadata (`<tabtibble-page>`).
+  * The tables must be printed at the top level of the document. Inside a
+    Quarto div, a list or a Typst container, a table that turns the page
+    is Typst's compile error "page configuration is not allowed inside of
+    containers". `knit_print(typst_top_level = FALSE)` prints the tables
+    without turning any page, with a message of class
+    `tabtibble_message_typst_page_not_top_level`.
+  * `tab_suffix` can be one string for each table, so that each table's
+    footnotes are inside the wrapper, on its pages.
+  * Limits: a table too wide for any page overruns at the last resort;
+    turning the page starts the tables on a new page and ends them on
+    their own, so the page before can end early; the turned pages carry the
+    document's header, footer and page numbers across their long side, and
+    are landscape pages in the PDF; a word in a cell is taken whole, also
+    where the document hyphenates, so a table can be turned that Typst
+    could have kept by hyphenating.
+  * Tables that together, with their captions and `tab_suffix` text, are
+    no taller than one page of the document's own orientation are never
+    turned for wrapping: the wrap limit applies only to tables longer than
+    a page, an explicit `tabtibble_page_limit` included (ask for
+    `"landscape"` to turn a short table). A table that does not fit the
+    page's width is still turned. The record says when this rule kept the
+    tables (`one-page`).
+  * A page of automatic width or height is never turned; on it the steps
+    that can still be decided are taken on the document's page.
+  * The heights and widths decided from are the table's own, measured as
+    Typst lays it out (the column header in its row, so the document's
+    rules for that row count); a rule for a body row by its number is not
+    taken into account. A raw `table.cell` that only styles itself is read
+    as its body; one that sets an inset is read as its body as a lower
+    bound, so its table is decided from what can be read of it; one that
+    spans rows or columns is not read, and its table is taken to fit where
+    no topic column of it is a column. The record says `none` (not
+    checked) for whether such a table overruns.
+  * Deciding costs compile time only where a table is narrowed; see
+    `?knit_print.tab_list` for times under Typst 0.14.2 and 0.15.1.
+
 # tabtibble 0.0.2.9003
 
 * New `"auto"` value of `tabtibble_topic_layout`, for all the topic columns

@@ -19,3 +19,21 @@ test_that("knit_print.tab_tibble (and implicitly knit_print.tab_list and print_t
     )
   })
 })
+
+test_that("tab_suffix = NULL writes nothing after the tables, as an empty suffix does", {
+  d_tab <- data.frame(caption = c("First", "Second"))
+  d_tab$table <- list(data.frame(v = 1:2), data.frame(v = 3:4))
+  d_tab <- new_tab_tibble(d_tab)
+  with_tabtibble_auto_asis(TRUE, {
+    none <- unclass(knit_print(d_tab, tab_suffix = NULL))
+    empty <- unclass(knit_print(d_tab, tab_suffix = ""))
+    spaced <- unclass(knit_print(d_tab))
+    marked <- unclass(knit_print(d_tab, tab_suffix = "\nSUFFIX\n"))
+  })
+  expect_identical(none, empty)
+  # The default suffix, a blank line, is written after each table: a
+  # marked suffix of the same shape differs from it only by the mark.
+  expect_false(identical(none, spaced))
+  expect_identical(lengths(regmatches(marked, gregexpr("SUFFIX", marked, fixed = TRUE))), 2L)
+  expect_identical(gsub("SUFFIX", "", marked, fixed = TRUE), spaced)
+})

@@ -1,6 +1,7 @@
 analyte
 asis
 backend's
+callout
 CLI
 CMD
 Codecov
@@ -24,8 +25,10 @@ tibble
 tinytable
 TopicLongTable
 tt
+typst
 Typst
 Typst's
-typst
+UA
 uncaptioned
 unclosed
+validator
