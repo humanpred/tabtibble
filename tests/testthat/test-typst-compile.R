@@ -962,6 +962,41 @@ test_that("a table over pages repeats its own values under a table in the page h
   }
 })
 
+test_that("a heading line is marked as a repeat of its own table's line, with heading-line tables in the page header and footer", {
+  skip_typst_compile_tests()
+  # The tables of the page header and footer are written again on every
+  # page, so their heading lines lie among the body table's in the order of
+  # the document. The body's line repeated at the top of a page has the mark
+  # exactly where its group began on an earlier page; theirs never have it.
+  top <- data.frame(Site = "Top", hx = c("u", "v"), id = c("h1", "h2"))
+  bottom <- data.frame(Site = "Bottom", fx = c("u", "v"), id = c("f1", "f2"))
+  d <- data.frame(Group = rep(c("B1", "B2", "B3"), each = 14), x = sprintf("x%d", 1:42), id = sprintf("r%03d", 1:42))
+  for (tbl in c("top", "bottom", "d")) {
+    one <- get(tbl)
+    attr(one, "tabtibble_topic_layout") <- "header"
+    assign(tbl, one)
+  }
+  page <- c(
+    "#set page(width: 10cm, height: 10cm, margin: (x: 0.8cm, y: 2.6cm), header: [",
+    typst_table_source(top, "Site"), "], footer: [", typst_table_source(bottom, "Site"), "])"
+  )
+  pages <- compile_typst_table(d, "Group", page = page)
+  expect_gt(length(pages), 3L)
+  first_of_group <- d$id[!duplicated(d$Group)]
+  for (p in seq_along(pages)) {
+    lines <- vapply(sort(unique(pages[[p]]$y)), function(y) line_text(pages[[p]], y), character(1))
+    expect_identical(lines[grepl("^(Top|Bottom)", lines)], c("Top", "Bottom"))
+    rows <- pages[[p]][pages[[p]]$text %in% d$id, ]
+    top_row <- rows$text[which.min(rows$y)]
+    continuing <- !(top_row %in% first_of_group)
+    expected <- c(
+      if (continuing) paste(d$Group[d$id == top_row], "(continued)"),
+      d$Group[d$id %in% intersect(rows$text, first_of_group)]
+    )
+    expect_identical(lines[grepl("^B[0-9]", lines)], expected)
+  }
+})
+
 test_that("a table reads its own rows' markers, and nothing else that has their label", {
   skip_typst_compile_tests()
   # A raw column whose every cell holds metadata with the label of the
@@ -1175,6 +1210,247 @@ test_that("a table is measured from its cells where it can be, and to the width 
   expect_table_width(d, "Subject", "135.79pt", from = "whole")
 })
 
+test_that("a table with topic columns says which of them are in the heading line and which are columns", {
+  skip_typst_compile_tests()
+  d <- part_treatment_subject()
+  topics <- c("Part", "Treatment", "Subject")
+  # Three tables in a document, in the three kinds of layout: each says
+  # the layout it was asked for and the form it has, in the document's
+  # order. What they say shows nowhere on their own pages.
+  attr(d, "tabtibble_topic_layout") <- c("header", "column", "column")
+  mixed <- typst_table_document(d, topics, page = seven_row_page)
+  attr(d, "tabtibble_topic_layout") <- "header"
+  in_line <- typst_table_document(d, topics)[-(1:3)]
+  attr(d, "tabtibble_topic_layout") <- NULL
+  columns <- typst_table_document(d, topics)[-(1:3)]
+  compiled <- compile_typst_forms(c(mixed, in_line, columns))
+  expect_identical(
+    compiled$forms,
+    rbind(
+      data.frame(asked = "header+column+column", heading = "Part", columns = "Treatment+Subject"),
+      data.frame(asked = "header+header+header", heading = "Part+Treatment+Subject", columns = ""),
+      data.frame(asked = "column+column+column", heading = "", columns = "Part+Treatment+Subject")
+    )
+  )
+  # The pages are those of the document without the question.
+  expect_identical(word_places(compiled$pages), word_places(compile_typst(c(mixed, in_line, columns))$pages))
+})
+
+test_that("an \"auto\" table that would be refused as columns puts its topic column in the heading line", {
+  skip_typst_compile_tests()
+  # One topic column with a value of one long word, a column of text and
+  # eight columns of one wide character, on a portrait A4 page with the
+  # margins and the text size a Quarto document has: counted in characters
+  # the table fits, and Typst narrows the topic column to less than its
+  # word.
+  d <- data.frame(
+    Subject = rep("AAAAAAAAAAAAAAz0", 3),
+    Parameter = c("Area under the concentration-time curve from time zero to infinity", "Cmax", "Tmax")
+  )
+  for (name in LETTERS[1:8]) {
+    d[[name]] <- "W"
+  }
+  page <- "#set page(paper: \"a4\", margin: (x: 1.25in, y: 1.25in))"
+  as_columns <- compile_typst(typst_table_document(d, "Subject", page = page, size = "11pt"))
+  expect_false(as_columns$status == 0L)
+  expect_match(as_columns$output[[1]], "tabtibble: the topic column \"Subject\" is narrower than the longest word of its values")
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  auto <- compile_typst_forms(typst_table_document(d, "Subject", page = page, size = "11pt"))
+  expect_identical(auto$forms, data.frame(asked = "auto", heading = "Subject", columns = ""))
+  # It is the table that the "header" layout gives.
+  attr(d, "tabtibble_topic_layout") <- "header"
+  expect_identical(
+    word_places(auto$pages),
+    word_places(compile_typst_table(d, "Subject", page = page, size = "11pt"))
+  )
+  # With room for the word the same table keeps its topic column a column.
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  roomy <- compile_typst_forms(typst_table_document(d, "Subject", page = "#set page(paper: \"a4\", flipped: true)", size = "11pt"))
+  expect_identical(roomy$forms, data.frame(asked = "auto", heading = "", columns = "Subject"))
+})
+
+# A table with three topic columns whose values are long: a part of several
+# words, a treatment of two long words, and a subject of one.
+long_topics <- function() {
+  d <- part_treatment_subject()
+  d$Part <- paste(d$Part, "of the study as planned")
+  d$Treatment <- paste("Pharmacokinetically equivalent", d$Treatment)
+  d$Subject <- paste0("Subject-AAAAAAAA-", d$Subject)
+  d
+}
+
+# A table with three topic columns whose outermost value is of many short
+# words: it fits a narrow column, in many lines.
+wordy_topics <- function() {
+  d <- part_treatment_subject()
+  d$Part <- paste(d$Part, "of the study as it was planned in the protocol and in all of its amendments")
+  d
+}
+
+test_that("an \"auto\" table takes the first form it is not refused in, from every topic column a column on", {
+  skip_typst_compile_tests()
+  topics <- c("Part", "Treatment", "Subject")
+  # Short values on a narrow page and on a wide one; values of long words
+  # on pages from narrow to wide; a value of many short words, which wraps
+  # where its column is narrowed, on a high page and on a low one.
+  cases <- rbind(
+    data.frame(values = "short", width = c(5.5, 12), height = 14),
+    data.frame(values = "long", width = c(5.5, 8, 12, 18), height = 14),
+    data.frame(values = "wordy", width = 9, height = c(14, 4.5))
+  )
+  fixtures <- list(short = part_treatment_subject(), long = long_topics(), wordy = wordy_topics())
+  chosen <- integer(nrow(cases))
+  reasons <- character(0)
+  for (k in seq_len(nrow(cases))) {
+    d <- fixtures[[cases$values[[k]]]]
+    page <- sprintf("#set page(width: %scm, height: %scm, margin: 0.8cm)", cases$width[[k]], cases$height[[k]])
+    attr(d, "tabtibble_topic_layout") <- "auto"
+    auto <- compile_typst_forms(typst_table_document(d, topics, page = page))
+    expect_identical(auto$forms$asked, "auto")
+    form <- lengths(strsplit(auto$forms$heading, "+", fixed = TRUE))
+    chosen[[k]] <- form
+    expect_identical(c(auto$forms$heading, auto$forms$columns), c(paste(topics[seq_len(3) <= form], collapse = "+"), paste(topics[seq_len(3) > form], collapse = "+")))
+    # Every form before it is refused, for a topic column.
+    for (before in seq_len(form) - 1L) {
+      attr(d, "tabtibble_topic_layout") <- form_layout(before, 3L)
+      refused <- compile_typst(typst_table_document(d, topics, page = page))
+      expect_false(refused$status == 0L)
+      expect_match(refused$output[[1]], "^error: assertion failed: tabtibble: .*topic column")
+      reasons <- c(reasons, if (grepl("is too tall for the page", refused$output[[1]], fixed = TRUE)) "tall" else "narrow")
+    }
+    # And it is the table that the layout of that form gives.
+    attr(d, "tabtibble_topic_layout") <- form_layout(form, 3L)
+    expect_identical(word_places(auto$pages), word_places(compile_typst_table(d, topics, page = page)))
+  }
+  # Short values keep their innermost topic column on the narrow page; long
+  # words take a topic column fewer with each wider page; the value that
+  # wraps is a column on the high page and in the heading line on the low.
+  expect_identical(chosen, c(2L, 0L, 3L, 2L, 1L, 0L, 0L, 1L))
+  # The forms passed over were refused for both reasons.
+  expect_identical(sort(unique(reasons)), c("narrow", "tall"))
+})
+
+test_that("an \"auto\" table passes over a form whose tallest heading line and tallest value do not fit a page together", {
+  skip_typst_compile_tests()
+  # The first part has a name of three lines in the heading line, over a
+  # treatment of one line; the second a name of one line, over a treatment
+  # of five lines in its column. The page has 95pt between its margins.
+  lorem <- c("lorem", "ipsum", "dolor", "sit", "amet")
+  d <- data.frame(
+    Part = rep(c(paste(c("P1", rep(lorem, length.out = 26)), collapse = " "), "P2"), each = 2),
+    Treatment = rep(c("T1", paste(c("T2", rep(lorem, length.out = 34)), collapse = " ")), each = 2),
+    Subject = sprintf("S%d", 1:4),
+    time = sprintf("t%d", 1:4),
+    id = sprintf("r%03d", 1:4)
+  )
+  topics <- c("Part", "Treatment", "Subject")
+  page <- "#set page(width: 345pt, height: 140pt, margin: 22.5pt)"
+  # With every topic column a column the table is refused: a part's name is
+  # too tall in its column.
+  attr(d, "tabtibble_topic_layout") <- "column"
+  expect_match(refusal_message(compile_typst(typst_table_document(d, topics, page = page))), "is too tall for the page", fixed = TRUE)
+  # With the part in the heading line it is laid out when that is asked
+  # for: each group's own line and value fit a page.
+  attr(d, "tabtibble_topic_layout") <- form_layout(1L, 3L)
+  expect_identical(length(compile_typst_table(d, topics, page = page)), 3L)
+  # "auto" tries that form with the first part's line and the second part's
+  # treatment together, which no page holds, and takes the next one: the
+  # treatment in the heading line too. It is that form's table.
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  auto <- compile_typst_forms(typst_table_document(d, topics, page = page))
+  expect_identical(auto$forms, data.frame(asked = "auto", heading = "Part+Treatment", columns = "Subject"))
+  attr(d, "tabtibble_topic_layout") <- form_layout(2L, 3L)
+  expect_identical(word_places(auto$pages), word_places(compile_typst_table(d, topics, page = page)))
+  expect_identical(unlist(lapply(auto$pages, function(pg) pg$text[pg$text %in% d$id])), d$id)
+})
+
+test_that("an \"auto\" table has its marks, its labels and its widths in the form it takes", {
+  skip_typst_compile_tests()
+  # With room, on a page of seven rows: every topic column a column, and a
+  # mark on every repeat.
+  d <- subject_groups(c(10, 10))
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  roomy <- compile_typst_forms(typst_table_document(d, "Subject", page = seven_row_page))
+  expect_identical(roomy$forms, data.frame(asked = "auto", heading = "", columns = "Subject"))
+  expect_identical(expect_topic_lines(roomy$pages, d, "Subject", continued = "(continued)"), c(7L, 7L, 6L))
+  # Too narrow for the part as a column: the part in the heading line, and
+  # the table that the layout of that form gives, with the same attributes:
+  # the line names its column, another mark, a width that is a share of the
+  # table's.
+  topics <- c("Part", "Treatment", "Subject")
+  page <- "#set page(width: 12cm, height: 8cm, margin: 0.8cm)"
+  settings <- list(
+    list(tabtibble_topic_labels = TRUE),
+    list(tabtibble_topic_continued = "(cont.)"),
+    list(tabtibble_topic_continued = ""),
+    list(tabtibble_widths = c(time = "1fr", id = "15%"))
+  )
+  for (setting in settings) {
+    d <- long_topics()
+    attr(d, names(setting)) <- setting[[1]]
+    attr(d, "tabtibble_topic_layout") <- "auto"
+    auto <- compile_typst_forms(typst_table_document(d, topics, page = page))
+    expect_identical(auto$forms, data.frame(asked = "auto", heading = "Part", columns = "Treatment+Subject"))
+    attr(d, "tabtibble_topic_layout") <- c("header", "column", "column")
+    expect_identical(word_places(auto$pages), word_places(compile_typst_table(d, topics, page = page)))
+    # What the setting is for is on the pages.
+    said <- word_places(auto$pages)$text
+    expect_identical("Part:" %in% said, identical(names(setting), "tabtibble_topic_labels"))
+    expect_identical("(cont.)" %in% said, identical(setting[[1]], "(cont.)"))
+    expect_identical("(continued)" %in% said, !identical(names(setting), "tabtibble_topic_continued"))
+  }
+})
+
+test_that("each \"auto\" table of a document finds its own form, also in the columns of a page", {
+  skip_typst_compile_tests()
+  # On a page of two columns, each 6cm wide: a table of short values keeps
+  # its topic columns, and the one after it, of long values, keeps one.
+  short <- part_treatment_subject()
+  long <- long_topics()
+  long$id <- sub("r", "q", long$id, fixed = TRUE)
+  attr(short, "tabtibble_topic_layout") <- "auto"
+  attr(long, "tabtibble_topic_layout") <- "auto"
+  topics <- c("Part", "Treatment", "Subject")
+  page <- "#set page(width: 14cm, height: 9cm, margin: 0.8cm, columns: 2)"
+  compiled <- compile_typst_forms(c(typst_table_document(short, topics, page = page), typst_table_document(long, topics)[-(1:3)]))
+  expect_identical(
+    compiled$forms,
+    rbind(
+      data.frame(asked = "auto", heading = "", columns = "Part+Treatment+Subject"),
+      data.frame(asked = "auto", heading = "Part+Treatment", columns = "Subject")
+    )
+  )
+  # It is the document of the two tables in the layouts of those forms.
+  attr(short, "tabtibble_topic_layout") <- "column"
+  attr(long, "tabtibble_topic_layout") <- c("header", "header", "column")
+  forced <- compile_typst(c(typst_table_document(short, topics, page = page), typst_table_document(long, topics)[-(1:3)]))
+  expect_silent_typst_compile(forced)
+  expect_identical(word_places(compiled$pages), word_places(forced$pages))
+})
+
+test_that("an \"auto\" table whose cells cannot be read one by one puts every topic column in the heading line", {
+  skip_typst_compile_tests()
+  # A raw column whose cells are table cells of their own, on a page with
+  # room for the topic column: the form is not looked for, and the table
+  # takes the one that is never refused.
+  d <- subject_groups(c(3, 3))
+  d$time <- "#table.cell(inset: 8pt)[t]"
+  attr(d, "tabtibble_typst_raw") <- "time"
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  page <- "#set page(width: 14cm, height: 12cm, margin: 0.8cm)"
+  auto <- compile_typst_forms(typst_table_document(d, "Subject", page = page))
+  expect_identical(auto$forms, data.frame(asked = "auto", heading = "Subject", columns = ""))
+  attr(d, "tabtibble_topic_layout") <- "header"
+  expect_identical(word_places(auto$pages), word_places(compile_typst_table(d, "Subject", page = page)))
+  # The same table with the column as text finds its form: a column.
+  attr(d, "tabtibble_typst_raw") <- NULL
+  attr(d, "tabtibble_topic_layout") <- "auto"
+  expect_identical(
+    compile_typst_forms(typst_table_document(d, "Subject", page = page))$forms,
+    data.frame(asked = "auto", heading = "", columns = "Subject")
+  )
+})
+
 test_that("a table measured from its cells has its column header in the header's row, and the other cells under it", {
   skip_typst_compile_tests()
   # A document's rule for the column header's row is a rule for the header
@@ -1193,4 +1469,59 @@ test_that("a table measured from its cells has its column header in the header's
   expect_table_width(d, topics, "195.9pt", from = "cells")
   expect_table_width(d, topics, "208.31pt", from = "cells", page = c(page, bold_header_row))
   expect_table_width(d, topics, "133.68pt", from = "cells", page = c(page, small_header_row))
+})
+
+test_that("a rule for the column header's row that widens its text does not make a topic column's words refused", {
+  skip_typst_compile_tests()
+  # A topic column's values show in the body, and their words are checked
+  # as the body shows them, by the check and by the "auto" probe alike; a
+  # rule for the header's row does not apply to them.
+  d <- data.frame(T1 = sprintf("L1%s%d", strrep("v", 6), (0:11) %/% 4))
+  for (j in 1:5) d[[sprintf("Concentration%d", j)]] <- (1:12) %% 7 + j
+  d$id <- sprintf("r%02d", 1:12)
+  rules <- c(
+    "#show table.cell.where(y: 0): strong",
+    "#show table.cell.where(y: 0): set text(weight: \"bold\")",
+    "#show table.cell.where(y: 0): set text(size: 14pt)",
+    "#show table.cell.where(y: 0): set text(weight: \"bold\", size: 16pt)"
+  )
+  for (rule in rules) {
+    for (width in c(5.5, 6.5, 7.5, 8.5, 10)) {
+      page <- c(sprintf("#set page(width: %sin, height: 11in, margin: 1.25in)", width), rule, "#set text(size: 11pt)")
+      auto <- d
+      attr(auto, "tabtibble_topic_layout") <- "auto"
+      # The "auto" table is never refused, and is the table its form gives.
+      found <- compile_typst_forms(c(page, typst_table_source(auto, "T1")))
+      form <- if (found$forms$heading == "T1") 1L else 0L
+      forced <- d
+      attr(forced, "tabtibble_topic_layout") <- form_layout(form, 1L)
+      alone <- compile_typst(c(page, typst_table_source(forced, "T1")))
+      expect_silent_typst_compile(alone)
+      expect_identical(word_places(found$pages), word_places(alone$pages))
+    }
+  }
+  # A "column" table whose values fit their column is not refused under a
+  # rule that makes the header's text wider than the values.
+  wide_header <- d[c("T1", "Concentration1", "id")]
+  expect_silent_typst_compile(compile_typst(c(
+    "#set page(width: 4.5in, height: 6in, margin: 0.5in)", "#show table.cell.where(y: 0): set text(size: 20pt)",
+    "#set text(size: 11pt)", typst_table_source(wide_header, "T1")
+  )))
+})
+
+test_that("stated limit: a rule for the first body row by its number is the style a topic column's words are checked in", {
+  skip_typst_compile_tests()
+  # Pins the limit stated in ?render_typst_table: the words of a topic
+  # column are measured as the first row under the column header shows
+  # them, so a rule that makes that row's text wider refuses a "column"
+  # table whose values fit the body's text. A change here is a change of
+  # the stated limit.
+  d <- data.frame(T1 = sprintf("L1%s%d", strrep("v", 6), (0:11) %/% 4))
+  for (j in 1:5) d[[sprintf("Concentration%d", j)]] <- (1:12) %% 7 + j
+  d$id <- sprintf("r%02d", 1:12)
+  page <- c("#set page(width: 8.5in, height: 11in, margin: 1.25in)", "#set text(size: 11pt)")
+  expect_silent_typst_compile(compile_typst(c(page, typst_table_source(d, "T1"))))
+  refused <- compile_typst(c(page, "#show table.cell.where(y: 1): set text(size: 14pt, weight: \"bold\")", typst_table_source(d, "T1")))
+  expect_true(refused$status != 0L)
+  expect_match(paste(refused$output, collapse = " "), "the topic column \"T1\" is narrower than the longest word of its values", fixed = TRUE)
 })

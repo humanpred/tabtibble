@@ -39,7 +39,8 @@ once for each group of rows that shares them, and again at the top of
 each page the group continues onto; \code{x} must already be sorted by
 \code{topic_cols} (\code{new_tab_tibble()} checks this). A topic column is shown in
 one of two places, and the \code{"tabtibble_topic_layout"} attribute of \code{x}
-says which, for all the topic columns at once or for each:
+says which, for all the topic columns at once or for each (or leaves it
+to the table, with \code{"auto"}; see below):
 \itemize{
 \item \code{"column"} (the default) keeps the topic column as a column, at the
 left of the table and left-aligned, as LaTeX's TopicLongTable does. A
@@ -54,7 +55,19 @@ table is refused, with a Typst compile error that names the table (by
 its caption) and the column, when a topic value is taller than a page
 has room for, or when a topic column is narrower than the longest word
 of its values: give the table more width, shorten the values, or move
-topic columns to the heading line.
+topic columns to the heading line. The words are measured as the
+table's body shows them, so a rule of the document for the column
+header's row (bold, a larger size) does not change whether a column is
+wide enough for its values; the \code{"auto"} layout measures them the same
+way. A rule for a body row by its number is not taken into account
+beyond the first: the words are measured as the table's first row
+under the column header shows them (row 1, or row 2 under a heading
+line). So a rule that makes that row's text wider
+(\verb{#show table.cell.where(y: 1): set text(size: 14pt)}) can refuse a
+table whose values fit, or stop an \code{"auto"} table, and one for another
+row is not checked; style rows by something other than their number,
+or put the topic column in the heading line (a topic column takes no
+\code{"tabtibble_widths"} value).
 \item \code{"header"} puts the topic column in the heading line: one line above
 the group's rows with the values of all the topic columns that are in
 it, outer to inner, separated by ", " and left-aligned, as a repeating
@@ -152,6 +165,67 @@ each row of each of these tables among its own metadata. A table reads
 only the elements of its own rows: a table in a page header, a table in
 a cell of another, the same table printed twice, and other metadata with
 that label do not change what it repeats.
+
+A heading line repeated at the top of a page finds out that it is a
+repeat from a Typst state (\code{"tabtibble-topic-line-shown"}), which holds
+for each table being laid out the group of its line laid out last; a
+table is named there as its rows' markers name it, and removes its entry
+after its last row. So the heading lines of another table laid out in
+between, such as a table with heading lines in the page header or
+footer, do not change which of a table's lines have the mark.
+
+Two places a table with topic columns can be written in have limits of
+their own:
+\itemize{
+\item In a cell of another table's column of automatic width, a table's
+repeats have no mark: the cell has no width of its own for the table to
+ask room for its marks in, so the table asks for none (see above).
+\item In the page footer, a table with a topic column shown as a column is
+refused as having a value too tall for the page: the room for a value
+is measured from where its cell is down to the page's bottom margin,
+and the footer lies below that margin. Put the topic columns of a table
+in the footer in the heading line (\code{"header"}).
+}
+
+\code{"auto"}, for all the topic columns of a table at once, leaves the choice
+among those forms to the table, when it is compiled. Every topic column
+is a column where the table can be laid out that way; otherwise the
+outermost topic column is in the heading line, then the next one too,
+until the table can be laid out or every topic column is in the line. So
+an \code{"auto"} table is never refused for a topic column: not for one
+narrower than a word of its values, and not for a value taller than the
+page. It is the table that the layout of the form it took gives, with
+the same mark, labels and widths.
+\itemize{
+\item The form is found from the widths Typst gives the table's columns in
+the place the table is written in, so the same table can take another
+form on a wider page, and each table of a document finds its own.
+\item Where a form has heading lines, it is tried with its tallest line and
+its tallest value together, whichever groups they belong to. So a
+table can have one topic column more in the heading line than it
+strictly needed, and never one fewer.
+\item A table whose every column is a topic column keeps the innermost one
+a column, and can still be refused for it. A table with a raw column
+whose cells are \code{table.cell}s of their own cannot be read cell by
+cell, and puts every topic column in the heading line.
+\item The heading line's own limit, above, remains.
+\item \code{"auto"} for some topic columns with another layout for others is an
+error.
+\item Finding the form costs compile time: a long listing takes about a
+fifth longer with \code{"auto"} than with the layout it ends in, and about
+a third longer where two forms had to be tried first (measured under
+Typst 0.14.2 and 0.15.1).
+}
+
+Every table with topic columns says which form it has in one element of
+metadata, which shows nothing and which a program can ask for
+(\verb{query(<tabtibble-topic-form>)} in Typst): a dictionary of the table's
+\code{caption} (\code{none} without one), the layout \code{asked} for, and the names of
+the topic columns in the \code{heading} line and of those shown as \code{columns}.
+The table's label is not in it: the table is not given its label (Quarto
+writes the label, with the figure around the table), so two tables with
+the same caption, or without one, are told apart by their order in the
+document.
 
 Other attributes of \code{x} adjust the table. Those for columns are for the
 data columns (the columns not in \code{topic_cols}):

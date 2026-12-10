@@ -427,3 +427,78 @@ test_that("a typst-backend table with rules and a row-header column repeats its 
   }
   expect_match(paste(table_pages, collapse = "\n"), "R150", fixed = TRUE)
 })
+
+test_that("a typst-backend listing with the \"auto\" topic layout takes, in a rendered report, the form it can be laid out in", {
+  skip_quarto_tests()
+
+  # A subject of one long word beside a parameter and eight columns, on a
+  # page 15cm wide with Quarto's margins: as a column the subject would be
+  # narrower than its word, and the report would not compile.
+  pages <- render_typst_pdf_pages(
+    c(
+      "```{=typst}",
+      "#set page(width: 15cm)",
+      "```",
+      "",
+      "```{r echo=FALSE}",
+      "options(tabtibble.backend = 'typst')",
+      "d <- data.frame(",
+      "  Subject = rep(c('AAAAAAAAAAAAAAz0', 'AAAAAAAAAAAAAAz1'), each = 3),",
+      "  Parameter = rep(c('AUCinf', 'Cmax', 'Tmax'), 2)",
+      ")",
+      "for (name in LETTERS[1:8]) d[[name]] <- 'W'",
+      "d$id <- sprintf('r%02d', 1:6)",
+      "attr(d, 'tabtibble_topic_layout') <- 'auto'",
+      "d_tab <- new_tab_tibble(tibble::tibble(",
+      "  table = list(d),",
+      "  caption = 'A listing that finds its form',",
+      "  label = 'autolisting',",
+      "  topic_cols = list('Subject')",
+      "))",
+      "```",
+      "",
+      "```{r results='asis'}",
+      "knit_print(d_tab)",
+      "```",
+      "",
+      "```{=typst}",
+      typst_forms_page,
+      "#context [CAPTION=#query(<tabtibble-topic-form>).first().value.caption.replace(\" \", \"_\")]",
+      "```"
+    ),
+    reader = pdftools::pdf_data
+  )
+
+  # What the table says of itself, on the last page: the layout asked for,
+  # the form it took, and its caption.
+  said <- grep("=", pages[[length(pages)]]$text, fixed = TRUE, value = TRUE)
+  expect_identical(
+    sort(said),
+    c("CAPTION=A_listing_that_finds_its_form", "F1-asked=auto", "F1-columns=", "F1-heading=Subject")
+  )
+  # The rendered table: each subject once, alone on its line above its
+  # rows, and each row with its parameter and its eight cells.
+  places <- word_places(pages[-length(pages)])
+  for (subject in c("AAAAAAAAAAAAAAz0", "AAAAAAAAAAAAAAz1")) {
+    line <- places[places$text == subject, ]
+    expect_identical(nrow(line), 1L)
+    expect_identical(places$text[places$page == line$page & places$y == line$y], subject)
+  }
+  parameters <- rep(c("AUCinf", "Cmax", "Tmax"), 2)
+  for (row in 1:6) {
+    id <- places[places$text == sprintf("r%02d", row), ]
+    expect_identical(nrow(id), 1L)
+    expect_identical(
+      places$text[places$page == id$page & places$y == id$y],
+      c(parameters[[row]], rep("W", 8), sprintf("r%02d", row))
+    )
+  }
+  # Each subject's line is above its first row, and the second subject's
+  # below the first subject's last row.
+  first <- places[places$text == "AAAAAAAAAAAAAAz0", ]
+  second <- places[places$text == "AAAAAAAAAAAAAAz1", ]
+  expect_identical(c(first$page, second$page), places$page[match(c("r01", "r04"), places$text)])
+  expect_lt(first$y, places$y[places$text == "r01"])
+  expect_gt(second$y, places$y[places$text == "r03"])
+  expect_lt(second$y, places$y[places$text == "r04"])
+})
