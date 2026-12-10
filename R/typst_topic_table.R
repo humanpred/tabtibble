@@ -560,12 +560,12 @@
     }
   )
   # The table is named by the location of its context where its topic
-  # cells or its marked heading lines need the name.
+  # cells or its marked heading lines need the name. A table that asks has
+  # a mark to ask room for, on a topic column or a heading line, so it is
+  # named too.
   named <- columns || marked_lines
-  around <- if (asks && named) {
+  around <- if (asks) {
     c("#layout(size => context {", "})")
-  } else if (asks) {
-    c("#layout(size => {", "})")
   } else if (named) {
     c("#context {", "}")
   } else {
