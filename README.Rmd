@@ -56,6 +56,12 @@ when the report is rendered to a Typst PDF. Tables can be rendered as
 Markdown (the default, no extra dependency), or with `tinytable`, `gt`,
 `flextable`, or natively in `typst` (which also supports topic-grouped
 listings, reproducing LaTeX's TopicLongTable -- a group value is printed
-once, above its rows, and repeats at the top of each page the group
-continues onto) via the `tabtibble.backend` option. See
+once, in its own column, and again at the top of each page the group
+continues onto, marked "(continued)" where there is room for the mark; the
+outermost grouping columns, or
+all of them, can instead be a heading line above each group, when a table
+is too wide for them all) via the
+`tabtibble.backend` option. The "(continued)" mark is on by default and
+makes such a listing compile roughly one and a half times as long; the
+table's `tabtibble_topic_continued` attribute set to `""` turns it off. See
 `vignette("example-usage", package = "tabtibble")` for details.

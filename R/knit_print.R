@@ -55,8 +55,8 @@ knit_print.tab_tibble <- function(x, ...) {
 #'   prefix), one per table, matching `x` in length. `NULL` (the default)
 #'   derives a label from each caption via `derive_label()`.
 #' @param topic_cols A list the same length as `x`, each element a character
-#'   vector of column names to group into repeating topic headers (used
-#'   only by the `"typst"` backend; see `render_backend_table()`); `NULL`
+#'   vector of column names whose values group the rows and repeat on each
+#'   page (used only by the `"typst"` backend; see `render_typst_table()`); `NULL`
 #'   (the default) is treated as an empty vector for every table. Before a
 #'   table using the `"typst"` backend, a Typst rule allowing its figure to
 #'   break across pages is emitted ahead of the table's own crossref div --

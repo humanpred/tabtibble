@@ -2,16 +2,20 @@
 % Please edit documentation in R/typst_topic_table.R
 \name{render_typst_table}
 \alias{render_typst_table}
-\title{Render a data.frame as a raw Typst table, with optional repeating topic headers}
+\title{Render a data.frame as a raw Typst table, with optional repeating topic values}
 \usage{
-render_typst_table(x, topic_cols = character(0), ...)
+render_typst_table(x, topic_cols = character(0), caption = NULL, ...)
 }
 \arguments{
 \item{x}{A data.frame.}
 
-\item{topic_cols}{Character vector of column names (outer to inner) to
-group into repeating topic headers, or \code{character(0)} (the default)
-for an ordinary table.}
+\item{topic_cols}{Character vector of column names (outer to inner) whose
+values group the rows and repeat on each page, or \code{character(0)} (the
+default) for an ordinary table.}
+
+\item{caption}{The table's caption, or \code{NULL}. It is not written with
+the table (Quarto's crossref wrapper has it); it names the table in the
+compile errors that refuse it.}
 
 \item{...}{Unused; present for interface consistency with the other
 backends.}
@@ -26,27 +30,108 @@ containing a \verb{#table(...)} whose column header repeats
 (\verb{table.header(repeat: true, ...)}) on every page the table continues
 onto. A rule (\code{table.hline()}) closes the column header, so it repeats
 with it under the header on every page, and another ends the table: the
-rules frame the data. When \code{topic_cols} is non-empty, each distinct
-combination of topic values is additionally emitted once, as its own
-repeating header row (\code{table.header(level = 2, ...)} for the first topic
-column, \code{level = 3} for the second, and so on) spanning the data columns,
-immediately above its rows; \code{x} must already be sorted by \code{topic_cols}
-(\code{new_tab_tibble()} checks this). A topic header is never left alone at
-the bottom of a page -- Typst keeps a \code{table.header} row with at least the
-row after it, verified against a render long enough to force the break.
-Without \code{topic_cols}, this is an ordinary repeating-header table.
+rules frame the data. Without \code{topic_cols}, this is an ordinary
+repeating-header table.
 }
 \details{
-Attributes of \code{x} adjust the table:
+When \code{topic_cols} is non-empty, the values of those columns are printed
+once for each group of rows that shares them, and again at the top of
+each page the group continues onto; \code{x} must already be sorted by
+\code{topic_cols} (\code{new_tab_tibble()} checks this). A topic column is shown in
+one of two places, and the \code{"tabtibble_topic_layout"} attribute of \code{x}
+says which, for all the topic columns at once or for each:
+\itemize{
+\item \code{"column"} (the default) keeps the topic column as a column, at the
+left of the table and left-aligned, as LaTeX's TopicLongTable does. A
+value is printed in the first row of its group, and in the first row of
+each page (or page column) the group continues onto, and nowhere else.
+The repeated value is followed by the continuation mark ("S001
+(continued)") where the mark has room; see below. Where Typst has to
+narrow a topic column, its values wrap, between words (a topic value
+is not hyphenated), and each row of a group is as tall as the group's
+wrapped value. A topic value is kept in one piece on one page. The
+table is refused, with a Typst compile error that names the table (by
+its caption) and the column, when a topic value is taller than a page
+has room for, or when a topic column is narrower than the longest word
+of its values: give the table more width, shorten the values, or move
+topic columns to the heading line.
+\item \code{"header"} puts the topic column in the heading line: one line above
+the group's rows with the values of all the topic columns that are in
+it, outer to inner, separated by ", " and left-aligned, as a repeating
+header row (\code{table.header(level = 2, ...)}) spanning the table's
+columns. These topic columns take no width of their own. A value with
+nothing to show is written "(missing)" when it is missing and "(blank)"
+when it is empty, as an empty place in a line says nothing (in a
+column, an empty cell does). Repeated at the top of a page the group
+continues onto, the line ends with the continuation mark, once ("Part:
+A, Subject: S001 (continued)"), where the mark has room; see below. A
+heading line is never left alone at the bottom of a page -- Typst keeps
+a \code{table.header} row with at least the row after it, verified against a
+render long enough to force the break. A heading line is never refused,
+and that is its limit: Typst lays it out like any header row, so a word
+in it wider than the table runs over the table's edge, and a line so
+tall that it leaves no room for a row under it on a page runs off the
+page.
+}
+
+The continuation mark is "(continued)". The \code{"tabtibble_topic_continued"}
+attribute of \code{x} gives another, as a single string, or \code{""} for no mark:
+a repeated value is then the value alone. The mark costs a table nothing:
+with the mark every row is as tall, and every page holds the same rows,
+as without it, and no table is refused because of it.
+\itemize{
+\item A repeat shows the mark only where that adds no line: where the text
+with the mark takes no more lines, in the width the text has, than the
+text alone. Elsewhere the repeat is the text alone. A topic value with
+nothing to show (missing or empty) has no line for a mark, and its
+repeat in a column is as empty as it is.
+\item A table with room for its marks gives it to them. Where the table is no
+wider than the place it is written in also when each topic column is as
+wide as its widest marked value, and each heading line has the width of
+its marked text, the columns get those widths, on every page, and every
+repeat has its mark. A table that would have to narrow a column for
+that is laid out as it is without a mark. So is a table that gives a
+column a share of its width (a \code{"tabtibble_widths"} value such as
+\code{"40\%"} or \code{"2fr"}), in which a mark is shown where it happens to fit.
+The room is given to all of a table's marks or to none.
+}
+
+What the mark does cost is compile time. A table with something to repeat
+compiles roughly one and a half times as long with the default mark as
+with none, and two to three times as long when all its topic columns are
+in the heading line: a table that asks for room is measured once more in
+each of the passes in which Typst lays a document out.
+\code{"tabtibble_topic_continued"} of \code{""} avoids the cost.
+
+The three forms this gives:
+\itemize{
+\item every topic column a column: \code{"column"}, or no attribute;
+\item every topic column in the heading line: \code{"header"}. The table then
+needs at least one column that is not a topic column;
+\item the outermost topic columns in the heading line and the others as
+columns, for a table too wide to give every topic column a column: one
+value for each topic column, in their order or named by them, such as
+\code{c("header", "column")} or \code{c(Part = "header", Subject = "column")}.
+Only the outermost topic columns can be in the heading line (the
+\code{"header"} values come first); anything else is an error. Under each
+new heading line the columns' groups start again, and on a page the
+table continues onto both the heading line and the columns' values are
+repeated, each with the mark where it has room.
+}
+
+Other attributes of \code{x} adjust the table. Those for columns are for the
+data columns (the columns not in \code{topic_cols}):
 \itemize{
 \item \code{"tabtibble_align"}: the column alignment; see \code{resolve_typst_align()}.
 \item \code{"tabtibble_widths"}: the column widths; see \code{resolve_typst_widths()}.
 \item \code{"tabtibble_header_cols"}: the number of leading data columns that
 label their rows; a vertical rule (\code{table.vline()}) separates them from
 the other columns.
-\item \code{"tabtibble_topic_labels"}: \code{TRUE} to show each topic header as
-"\if{html}{\out{<column name>}}: \if{html}{\out{<value>}}" instead of the value alone, so a topic row says
-what it is.
+\item \code{"tabtibble_topic_labels"}: \code{TRUE} for the heading line to show each
+topic value as "\if{html}{\out{<column name>}}: \if{html}{\out{<value>}}" instead of the value alone, so
+the line says what it is ("Part: A, Subject: S001" rather than
+"A, S001"). A topic column shown as a column is named in the column
+header and does not read it.
 \item \code{"tabtibble_typst_raw"}: the names of data columns whose cells are
 already Typst markup (for example \verb{$r^2$}); they are written as given,
 not escaped, so the caller escapes any literal text in them. The other
@@ -55,7 +140,15 @@ markdown fallback outside Quarto) a raw column is escaped like any
 other and its markup shows literally.
 }
 
-Column names, in the column header and in topic headers, are escaped like
-cell text.
+Cell text is escaped (see \code{escape_typst()}), so a cell shows the
+characters of its text, and column names, in the column header and in
+the heading line, are escaped like cell text. A number is the exception:
+in a cell of a numeric column (\code{is.numeric()}, the columns that are
+right-aligned by default), the \code{-} of the number's sign and of its
+exponent is written as the minus sign, U+2212. That goes by the column's
+type, not by how a text reads: the \code{-} of a column of text, of a factor,
+of a date or a date-time, of a column name and of the continuation mark
+stays a hyphen-minus. A numeric topic column is a numeric column, and
+its values have the minus sign in their column and in the heading line.
 }
 \keyword{internal}

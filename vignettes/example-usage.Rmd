@@ -105,10 +105,12 @@ for every backend, so you never need to escape them yourself.
 
 The `"typst"` backend reproduces what LaTeX's TopicLongTable gave: a listing
 sorted by one or more "topic" columns (for example subject, then analyte)
-that prints each topic value once, as a group header above its rows, instead
-of repeating it on every row. When the group runs onto the next page, the
-column header and the current topic repeat at the top of that page, so a
-reader never sees a page of data with no idea which subject it belongs to.
+that prints each topic value once, in the first row of its group, instead
+of repeating it on every row. The topic columns are the table's first
+columns. When the group runs onto the next page, the column header repeats
+at the top of that page and the topic values are printed again in its first
+row, so a reader never sees a page of data with no idea which subject it
+belongs to.
 Declare the topic columns with `topic_cols`; the underlying table must
 already be sorted by them:
 
@@ -136,6 +138,93 @@ options(tabtibble.backend = "typst")
 knit_print(d_tab_topic)
 ```
 
+A value repeated at the top of a later page is followed by a continuation
+mark, "S001 (continued)". The `tabtibble_topic_continued` attribute of the
+table gives another mark, or `""` for none:
+
+```{r topic-continued-example}
+conc_cont <- conc
+attr(conc_cont, "tabtibble_topic_continued") <- "(cont.)"
+conc_plain <- conc
+attr(conc_plain, "tabtibble_topic_continued") <- ""
+```
+
+The mark costs a table nothing. With it, every row is as tall and every
+page holds the same rows as without it, and no table is refused because of
+it. A table with room for its marks gives it to them: its topic columns are
+as wide as their marked values, on every page, and every repeat has its
+mark. A table too wide for that is laid out as it is without a mark, and a
+repeat in it shows the mark only where the mark fits on the last line of
+the repeated value; elsewhere it is the value alone. (A table that gives a
+column a share of its width, with a `tabtibble_widths` value such as
+`"2fr"`, is laid out that way too.) A shorter mark, such as "(cont.)",
+fits more often.
+
+What the mark does cost is compile time: a table with something to repeat
+compiles roughly one and a half times as long with the default mark as with
+none, and two to three times as long when all its topic columns are in the
+heading line (see below). In a report whose long listings make that matter,
+`tabtibble_topic_continued = ""` avoids it.
+
+A topic value is kept in one piece. If a table is so wide that Typst has to
+narrow a topic column, its values wrap and every row of a group is as tall
+as the group's wrapped value; and a table whose topic column would be
+narrower than a word of its values, or whose topic value would be taller
+than a page, is refused when it is compiled, with an error that names the
+table and the column and says what to do: more width for the table,
+shorter values, or the heading line.
+
+`tabtibble_topic_layout = "header"` takes the topic columns out of the
+table's columns and writes their values in a heading line above each
+group's rows, at the left of the table ("S001", or with several topic
+columns "A, S001"). That line repeats under the column header on every page
+the group continues onto, there with the mark at its end ("A, S001
+(continued)") where the line has room for it. It leaves the whole width of
+the page to the other columns, at the cost of a line for each group and
+each page:
+
+```{r topic-layout-example}
+conc_header <- conc
+attr(conc_header, "tabtibble_topic_layout") <- "header"
+```
+
+A heading line is never refused, and has limits of its own. Typst lays it
+out like any header row: a word in it that is wider than the table runs
+over the table's edge, and a line so tall that it leaves no room for a row
+under it on a page runs off the page.
+
+A table with several topic columns can do both: when there is not room to
+give every topic column a column, put the outermost ones in the heading
+line and keep the others as columns. Give `tabtibble_topic_layout` one
+value for each topic column, in their order or named by them. Here the part
+is in the heading line ("part: A") and the subject stays a column; under
+each new part the subjects start again, and on a page the table continues
+onto both the heading line and the subject are repeated, each with the mark
+where it has room:
+
+```{r topic-mixed-example}
+conc_parts <-
+  tibble::tibble(
+    part    = rep(c("A", "B"), each = 6),
+    subject = rep(rep(c("S001", "S002"), each = 3), times = 2),
+    time    = rep(0:2, times = 4),
+    conc    = c(0, 5.1, 4.3, 0, 6.0, 5.2, 0, 4.8, 4.1, 0, 5.5, 5.0)
+  )
+attr(conc_parts, "tabtibble_topic_layout") <- c(part = "header", subject = "column")
+attr(conc_parts, "tabtibble_topic_labels") <- TRUE
+
+d_tab_parts <-
+  tibble::tibble(
+    table      = list(conc_parts),
+    caption    = "Concentrations by part and subject",
+    topic_cols = list(c("part", "subject"))
+  ) %>%
+  new_tab_tibble()
+```
+
+Only the outermost topic columns can be in the heading line: `c("column",
+"header")` is an error.
+
 Without `topic_cols`, the `"typst"` backend is an ordinary table whose
 column header repeats on every page. The other backends ignore
 `topic_cols` gracefully: the named columns stay as ordinary columns, so
@@ -144,7 +233,7 @@ their values just repeat on every row.
 Column alignment defaults to right for numeric columns and left for
 everything else; override it with a `tabtibble_align` attribute (a named
 character vector of `"left"`, `"right"`, or `"center"`) set on the table
-before calling `new_tab_tibble()`:
+before calling `new_tab_tibble()`. Topic columns are always left-aligned:
 
 ```{r topic-align-example}
 attr(conc, "tabtibble_align") <- c(subject = "left", time = "center", conc = "right")
@@ -153,10 +242,17 @@ d_tab_topic_aligned <-
   new_tab_tibble()
 ```
 
+A cell shows the characters of its text, whatever Typst would make of them
+as markup. A number is the one exception: in a numeric column the sign of a
+negative number, and of a negative exponent, is the typographic minus sign
+(U+2212) and not the hyphen-minus R writes. A column of text, a date and a
+column name keep the hyphen-minus they have.
+
 The `"typst"` backend frames the data of every table with a rule under the
 column header, which repeats with the header on every page, and a rule at
 the end of the table. Four more attributes on the table adjust it; the
-other backends ignore them.
+other backends ignore them. Those that name or count columns are about the
+columns that are not topic columns.
 
 `tabtibble_header_cols` is the number of leading columns that label their
 rows; a vertical rule separates them from the rest:
@@ -174,12 +270,13 @@ such as `"2fr"`. Name every column, or give the widths in column order:
 attr(params, "tabtibble_widths") <- c(Parameter = "auto", Value = "1fr")
 ```
 
-`tabtibble_topic_labels = TRUE` shows each topic header as
-"<column name>: <value>" (here "subject: S001") rather than the value alone,
-so a topic row says what it is:
+`tabtibble_topic_labels = TRUE` is for the `"header"` topic layout: it shows
+each topic value as "<column name>: <value>" (here "subject: S001") rather
+than the value alone, so a topic line says what it is. In the default
+layout the column header names each topic column:
 
 ```{r topic-labels-example}
-attr(conc, "tabtibble_topic_labels") <- TRUE
+attr(conc_header, "tabtibble_topic_labels") <- TRUE
 ```
 
 `tabtibble_typst_raw` names columns whose cells are Typst markup, such as an

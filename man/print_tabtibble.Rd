@@ -22,9 +22,9 @@ applies it instead, so it is not duplicated in the rendered Typst
 figure. Under R Markdown, applied as the table's own caption (see
 \code{render_backend_table()}); \code{knit_print.tab_list()} always supplies it.}
 
-\item{topic_cols}{Character vector of column names to group into
-repeating topic headers; only used by the \code{"typst"} backend under
-Quarto (see \code{render_backend_table()}).}
+\item{topic_cols}{Character vector of column names whose values group
+the rows and repeat on each page; only used by the \code{"typst"} backend
+under Quarto (see \code{render_typst_table()}).}
 }
 \value{
 \code{x}, invisibly

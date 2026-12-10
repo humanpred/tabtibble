@@ -10,12 +10,31 @@ escape_typst(x)
 \item{x}{A character vector.}
 }
 \value{
-\code{x} with each special character backslash-escaped.
+\code{x} with each special character backslash-escaped, and each line
+end made a space.
 }
 \description{
-Backslash-escapes each of \verb{* _ # @ $ < > \\ \\} [ ]\verb{so that it renders as a literal character rather than being interpreted as markup, whether the text is embedded in the surrounding Quarto/Pandoc markdown (captions) or handed to}knitr::kable()\code{/}tinytable::tt()\verb{, whose output is itself parsed as markdown or Typst source respectively. Verified against Quarto 1.9.37 + Typst 0.14.2: }gt\code{and}flextable\verb{already escape their own cell content on the way to Typst, so this function is applied to captions always, and to cell text only for the "markdown" and "tinytable" backends (see}render_backend_table()\verb{); applying it to }gt\code{/}flextable` output
-would double-escape.
+Backslash-escapes every character that starts a construct of Typst markup
+-- \verb{* _ # @ $ < > \\ \\} [ ] / = - + ~ ' "\verb{-- and a period that is next to another one or ends a word (the}...\verb{of an ellipsis, and the}1.\verb{of a numbered list), so that a text renders as the characters it is made of: a}//\verb{does not start a comment that swallows the rest of a cell, a leading}-\verb{is not a bullet,}-1.5` keeps its hyphen-minus, and quotes
+stay straight.
 
 [ ]: R:\%20
+}
+\details{
+Whitespace is the exception: Typst markup, like markdown, shows a run of
+spaces as one space. A line end, with the spaces and line ends around it,
+is written as one space as well, so that a blank line in a text is not a
+paragraph break, which would end the bold text of a column header or of a
+heading line in the middle (an "unclosed delimiter" to Typst).
+
+The same escapes work where the text is embedded in the surrounding
+Quarto/Pandoc markdown (captions) or handed to \code{knitr::kable()} /
+\code{tinytable::tt()}, whose output is itself parsed as markdown or Typst
+source respectively. Verified against Quarto 1.9.37 + Typst 0.14.2 and
+Quarto 1.10.20 + Typst 0.15.1: \code{gt} and \code{flextable} already escape their
+own cell content on the way to Typst, so this function is applied to
+captions always, and to cell text only for the "markdown", "tinytable"
+and "typst" backends (see \code{render_backend_table()}); applying it to
+\code{gt}/\code{flextable} output would double-escape.
 }
 \keyword{internal}

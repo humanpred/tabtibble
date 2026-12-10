@@ -79,6 +79,25 @@ test_that("topic_group_changes: an inner-level change alone doesn't flag the out
   expect_identical(out[, 2], c(TRUE, TRUE, FALSE))  # analyte changes at row 2
 })
 
+test_that("topic_group_changes: a missing value is a value, and rows that both lack it are one group", {
+  d <- data.frame(subject = c("S1", NA, NA, "", ""))
+  out <- topic_group_changes(d, "subject")
+  # An empty string is not a missing value.
+  expect_identical(out[, 1], c(TRUE, TRUE, FALSE, TRUE, FALSE))
+  expect_identical(topic_group_changes(data.frame(subject = c(NA, NA)), "subject")[, 1], c(TRUE, FALSE))
+})
+
+test_that("topic_group_changes: one row starts a group at every level, and no rows give no rows", {
+  expect_identical(
+    topic_group_changes(data.frame(subject = "S1", analyte = "X"), c("subject", "analyte")),
+    matrix(TRUE, nrow = 1, ncol = 2)
+  )
+  expect_identical(
+    dim(topic_group_changes(data.frame(subject = character(0)), "subject")),
+    c(0L, 1L)
+  )
+})
+
 test_that("new_tab_tibble validates topic_cols and stores them", {
   d <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
   d_tab <- new_tab_tibble(

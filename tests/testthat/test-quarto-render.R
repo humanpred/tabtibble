@@ -53,7 +53,9 @@ test_that("a typst-backend topic listing spans multiple pages with the header an
 
   pages <- render_typst_pdf_pages(c(
     "```{=typst}",
-    "#set page(height: 6cm)",
+    # Several rows on a page: at 6cm the page is lower than Quarto's margins
+    # together, and a topic cell is refused as running past the bottom one.
+    "#set page(height: 12cm)",
     "```",
     "",
     "```{r echo=FALSE}",
@@ -82,12 +84,12 @@ test_that("a typst-backend topic listing spans multiple pages with the header an
   }
 })
 
-test_that("a typst-backend table with a single topic group repeats that group's header on every continuation page", {
+test_that("a typst-backend table with a single topic group repeats that group's value once on every continuation page", {
   skip_quarto_tests()
 
   pages <- render_typst_pdf_pages(c(
     "```{=typst}",
-    "#set page(height: 6cm)",
+    "#set page(height: 12cm)", # several rows on a page
     "```",
     "",
     "```{r echo=FALSE}",
@@ -113,8 +115,158 @@ test_that("a typst-backend table with a single topic group repeats that group's 
   expect_gte(length(pages), 3)
   n <- length(pages)
   for (p in pages[(n - 2):n]) {
-    expect_match(p, "S001", fixed = TRUE)
+    expect_identical(lengths(regmatches(p, gregexpr("S001", p, fixed = TRUE))), 1L)
     expect_match(p, "value", fixed = TRUE)
+  }
+})
+
+test_that("a typst-backend listing repeats each topic value in its own column at the top of every page", {
+  skip_quarto_tests()
+
+  pages <- render_typst_pdf_pages(
+    c(
+      "```{=typst}",
+      "#set page(height: 12cm)",
+      "```",
+      "",
+      "```{r echo=FALSE}",
+      "options(tabtibble.backend = 'typst')",
+      "d <- data.frame(",
+      "  Part = rep(c('P1', 'P2'), times = c(21, 9)),",
+      "  Subject = rep(c('S001', 'S002', 'S003'), times = c(10, 11, 9)),",
+      "  time = sprintf('t%d', c(1:10, 1:11, 1:9)),",
+      "  value = sprintf('r%02d', 1:30)",
+      ")",
+      "attr(d, 'tabtibble_topic_continued') <- '(continued)'",
+      "d_tab <- new_tab_tibble(tibble::tibble(",
+      "  table = list(d),",
+      "  caption = 'Topics in columns',",
+      "  label = 'topiccolumns',",
+      "  topic_cols = list(c('Part', 'Subject'))",
+      "))",
+      "```",
+      "",
+      "```{r results='asis'}",
+      "knit_print(d_tab)",
+      "```"
+    ),
+    reader = pdftools::pdf_data
+  )
+
+  d <- data.frame(
+    Part = rep(c("P1", "P2"), times = c(21, 9)),
+    Subject = rep(c("S001", "S002", "S003"), times = c(10, 11, 9)),
+    time = sprintf("t%d", c(1:10, 1:11, 1:9)),
+    value = sprintf("r%02d", 1:30)
+  )
+  table_pages <- Filter(function(page) any(page$text %in% d$value), pages)
+  # The table runs over several pages of several rows each, so every
+  # subject and both parts continue onto a page after the one they start
+  # on, and most rows are not the first of their page.
+  rows_per_page <- vapply(table_pages, function(page) sum(d$value %in% page$text), integer(1))
+  expect_gt(length(table_pages), 3)
+  expect_gt(min(rows_per_page[-length(rows_per_page)]), 2L)
+  rows_seen <- character(0)
+  for (page in table_pages) {
+    rows <- which(d$value %in% page$text)
+    # Whether each row on the page is the first of its part, and of its
+    # subject, on the page or in the table.
+    first_on_page_part <- !duplicated(d$Part[rows])
+    first_on_page_subject <- !duplicated(d$Subject[rows])
+    starts_part <- !duplicated(d$Part)[rows]
+    starts_subject <- !duplicated(d$Subject)[rows]
+    for (idx in seq_along(rows)) {
+      row <- rows[[idx]]
+      line <- page[page$y == page$y[page$text == d$value[row]], ]
+      # Every word on the row's line, left to right: a topic value where
+      # its group starts or reaches this page, marked when it is repeated,
+      # then the row's own cells.
+      expect_identical(
+        line$text[order(line$x)],
+        c(
+          if (first_on_page_part[idx]) c(d$Part[row], if (!starts_part[idx]) "(continued)"),
+          if (first_on_page_subject[idx]) c(d$Subject[row], if (!starts_subject[idx]) "(continued)"),
+          d$time[row],
+          d$value[row]
+        )
+      )
+    }
+    # Topic values are on rows' lines only, under the "Part" and "Subject"
+    # of the column header.
+    topic_words <- page[page$text %in% c(d$Part, d$Subject), ]
+    expect_identical(
+      sort(topic_words$text),
+      sort(c(unique(d$Part[rows]), unique(d$Subject[rows])))
+    )
+    expect_identical(unique(topic_words$x[topic_words$text %in% d$Part]), page$x[page$text == "Part"])
+    expect_identical(unique(topic_words$x[topic_words$text %in% d$Subject]), page$x[page$text == "Subject"])
+    rows_seen <- c(rows_seen, d$value[rows])
+  }
+  expect_identical(rows_seen, d$value)
+})
+
+test_that("a typst-backend listing repeats its topic values on one line, at the left, on every page", {
+  skip_quarto_tests()
+
+  pages <- render_typst_pdf_pages(
+    c(
+      "```{=typst}",
+      "#set page(height: 12cm)",
+      "```",
+      "",
+      "```{r echo=FALSE}",
+      "options(tabtibble.backend = 'typst')",
+      "d <- data.frame(",
+      "  Part = 'P1',",
+      "  Subject = rep(c('S001', 'S002'), each = 12),",
+      "  time = rep(0:11, times = 2),",
+      "  value = sprintf('r%02d', 1:24),",
+      "  note = 'a note that makes the table wider than its topic line'",
+      ")",
+      "attr(d, 'tabtibble_topic_layout') <- 'header'",
+      "attr(d, 'tabtibble_topic_labels') <- TRUE",
+      "d_tab <- new_tab_tibble(tibble::tibble(",
+      "  table = list(d),",
+      "  caption = 'Two topics',",
+      "  label = 'twotopics',",
+      "  topic_cols = list(c('Part', 'Subject'))",
+      "))",
+      "```",
+      "",
+      "```{r results='asis'}",
+      "knit_print(d_tab)",
+      "```"
+    ),
+    reader = pdftools::pdf_data
+  )
+
+  subject_of_row <- stats::setNames(rep(c("S001", "S002"), each = 12), sprintf("r%02d", 1:24))
+  table_pages <- Filter(function(page) any(page$text %in% names(subject_of_row)), pages)
+  # The table runs over several pages of several rows each, so both
+  # subjects continue onto a page after the one they start on.
+  rows_per_page <- vapply(table_pages, function(page) sum(names(subject_of_row) %in% page$text), integer(1))
+  expect_gt(length(table_pages), 3)
+  expect_gt(min(rows_per_page[-length(rows_per_page)]), 2L)
+  for (page in table_pages) {
+    subjects <- unique(unname(subject_of_row[intersect(names(subject_of_row), page$text)]))
+    part_words <- page[page$text == "Part:", ]
+    part_words <- part_words[order(part_words$y), ]
+    # One topic line for each subject with rows on the page.
+    expect_identical(nrow(part_words), length(subjects))
+    for (idx in seq_len(nrow(part_words))) {
+      line <- page[page$y == part_words$y[idx], ]
+      # A subject whose first row is on an earlier page is continued here.
+      first_row <- names(subject_of_row)[match(subjects[[idx]], subject_of_row)]
+      # The whole line: both topics, the mark where the line is a repeat,
+      # and nothing else.
+      expect_identical(
+        line$text[order(line$x)],
+        c("Part:", "P1,", "Subject:", subjects[[idx]], if (!(first_row %in% page$text)) "(continued)")
+      )
+    }
+    # The line starts at the table's left edge: no later than the header of
+    # the first column, which is numeric and so right-aligned.
+    expect_true(all(part_words$x <= page$x[page$text == "time"]))
   }
 })
 
@@ -167,6 +319,46 @@ test_that("multiple backends each produce a crossreferenceable, captioned table"
   expect_match(txt, "Table 2", fixed = TRUE)
 })
 
+test_that("a typst-backend table compiles with topic columns, a continuation mark, rules, widths, and raw cells", {
+  skip_quarto_tests()
+
+  txt <- render_typst_pdf(c(
+    "```{r echo=FALSE}",
+    "options(tabtibble.backend = 'typst')",
+    "d <- data.frame(",
+    "  Subject = c('S001', 'S001', 'S003'),",
+    "  Parameter = c('r.squared', 'lambda.z', 'none'),",
+    "  Name = c('$r^2$', '$lambda_z$', NA)",
+    ")",
+    "attr(d, 'tabtibble_header_cols') <- 1",
+    "attr(d, 'tabtibble_widths') <- c(Parameter = 'auto', Name = '1fr')",
+    "attr(d, 'tabtibble_topic_continued') <- '(continued)'",
+    "attr(d, 'tabtibble_typst_raw') <- 'Name'",
+    "d_tab <- new_tab_tibble(tibble::tibble(",
+    "  table = list(d),",
+    "  caption = 'A table with topic columns',",
+    "  label = 'topicattributes',",
+    "  topic_cols = list('Subject')",
+    "))",
+    "```",
+    "",
+    "```{r results='asis'}",
+    "knit_print(d_tab)",
+    "```"
+  ))
+
+  expect_match(txt, "A table with topic columns", fixed = TRUE)
+  # The topic column is a column, named in the column header.
+  expect_match(txt, "Subject\\s+Parameter\\s+Name")
+  # Each value is printed once for its group; on one page nothing is
+  # repeated, so nothing is marked.
+  expect_identical(lengths(regmatches(txt, gregexpr("S001", txt, fixed = TRUE))), 1L)
+  expect_identical(lengths(regmatches(txt, gregexpr("S003", txt, fixed = TRUE))), 1L)
+  expect_no_match(txt, "(continued)", fixed = TRUE)
+  expect_no_match(txt, "$", fixed = TRUE)
+  expect_match(txt, "\U0001D45F2", fixed = TRUE)
+})
+
 test_that("a typst-backend table compiles with its rules, widths, row-header rule, topic labels, and raw cells", {
   skip_quarto_tests()
 
@@ -180,6 +372,7 @@ test_that("a typst-backend table compiles with its rules, widths, row-header rul
     ")",
     "attr(d, 'tabtibble_header_cols') <- 1",
     "attr(d, 'tabtibble_widths') <- c(Parameter = 'auto', Name = '1fr')",
+    "attr(d, 'tabtibble_topic_layout') <- 'header'",
     "attr(d, 'tabtibble_topic_labels') <- TRUE",
     "attr(d, 'tabtibble_typst_raw') <- 'Name'",
     "d_tab <- new_tab_tibble(tibble::tibble(",

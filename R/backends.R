@@ -62,9 +62,9 @@ emit_knit_print <- function(x, ...) {
 #' Render a plain data.frame table body through the selected backend
 #'
 #' @param x A data.frame.
-#' @param topic_cols Character vector of column names to group into
-#'   repeating topic headers (see `render_typst_table()`); only used by the
-#'   `"typst"` backend under Quarto. The other backends -- and `"typst"`
+#' @param topic_cols Character vector of column names whose values group the
+#'   rows and repeat on each page (see `render_typst_table()`); only used by
+#'   the `"typst"` backend under Quarto. The other backends -- and `"typst"`
 #'   itself outside Quarto, see below -- ignore it gracefully: the named
 #'   columns stay as ordinary columns, so their values repeat on every row,
 #'   as if `topic_cols` had not been set.
@@ -81,6 +81,7 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
   backend <- getOption("tabtibble.backend", "markdown")
   mode <- detect_render_mode()
   use_caption <- identical(mode, "rmarkdown") && !is.null(caption)
+  table_caption <- caption
   caption <- if (use_caption) as.character(caption) else NULL
 
   # The "typst" backend's raw `{=typst}` blocks, and the crossref/List-of-
@@ -123,7 +124,7 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
       emit_knit_print(ft_obj)
     },
     typst = {
-      render_typst_table(x, topic_cols = topic_cols)
+      render_typst_table(x, topic_cols = topic_cols, caption = table_caption)
     },
     stop(
       sprintf(

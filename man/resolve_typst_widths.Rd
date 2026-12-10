@@ -4,7 +4,7 @@
 \alias{resolve_typst_widths}
 \title{Resolve per-column Typst column widths}
 \usage{
-resolve_typst_widths(x, widths = NULL)
+resolve_typst_widths(x, widths = NULL, n_lead = 0L)
 }
 \arguments{
 \item{x}{A data.frame (the data columns only).}
@@ -14,6 +14,9 @@ resolve_typst_widths(x, widths = NULL)
 such as \code{"3cm"}, \code{".5in"}, or \code{"40\%"}, or a fraction such as \code{"2fr"}),
 either all named by column (each column once, no other names) or none
 named, in column order.}
+
+\item{n_lead}{The number of columns written before the data columns
+(topic columns shown as columns); each takes its automatic width.}
 }
 \value{
 The Typst \verb{columns:} value: the number of columns when \code{widths}
