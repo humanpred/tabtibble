@@ -606,8 +606,9 @@ test_that("a typst-backend table's caption is not left alone at the foot of a pa
       spacer <- word_pages(pages, sprintf("Spacer%d", i))
       # The first page lists the tables. Without the rule, the caption is
       # left on the page of the block.
-      expect_identical(word_pages(pages, sprintf("Capword%d", i)), c(1L, if (sticky) spacer + 1L else spacer))
-      expect_identical(word_pages(pages, sprintf("r%d001", i)), spacer + 1L)
+      info <- sprintf("table %d, caption rule %s", i, if (sticky) "kept" else "removed")
+      expect_identical(word_pages(pages, sprintf("Capword%d", i)), c(1L, if (sticky) spacer + 1L else spacer), info = info)
+      expect_identical(word_pages(pages, sprintf("r%d001", i)), spacer + 1L, info = info)
     }
   }
 })

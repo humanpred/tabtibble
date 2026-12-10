@@ -1124,29 +1124,29 @@ test_that("a table's caption is never left alone at the foot of a page, alone or
   skip_typst_compile_tests()
   plain <- data.frame(Parameter = sprintf("row%03d", 1:3), Value = 1:3)
   topics <- data.frame(Subject = rep(c("S001", "S002"), each = 2), Parameter = sprintf("row%03d", 1:4), Value = 1:4)
-  cases <- list(list(x = plain, topics = character(0)), list(x = topics, topics = "Subject"))
+  cases <- list(list(x = plain, topics = character(0), name = "plain table"), list(x = topics, topics = "Subject", name = "topic table"))
   for (case in cases) {
     # The space leaves room for the caption at the foot of the first page,
     # and none for a row under it. Without the rule, the caption is left
     # there.
     alone <- compile_typst(captioned_document(case$x, case$topics, "Capword", 620, breakable_only))
     expect_silent_typst_compile(alone)
-    expect_identical(word_pages(alone$pages, "Capword"), 1L)
-    expect_identical(word_pages(alone$pages, "row001"), 2L)
+    expect_identical(word_pages(alone$pages, "Capword"), 1L, info = case$name)
+    expect_identical(word_pages(alone$pages, "row001"), 2L, info = case$name)
     # With it, the caption is on the page of the first row, once.
     kept <- compile_typst(captioned_document(case$x, case$topics, "Capword", 620))
     expect_silent_typst_compile(kept)
-    expect_identical(word_pages(kept$pages, "Capword"), 2L)
-    expect_identical(word_pages(kept$pages, "row001"), 2L)
-    expect_identical(sum(kept$pages[[2]]$text == "Capword"), 1L)
+    expect_identical(word_pages(kept$pages, "Capword"), 2L, info = case$name)
+    expect_identical(word_pages(kept$pages, "row001"), 2L, info = case$name)
+    expect_identical(sum(kept$pages[[2]]$text == "Capword"), 1L, info = case$name)
     # The same in a page wrapper, which decides the portrait page either way.
     page <- c(page_letter, "#v(600pt)")
     alone <- compile_typst_pages(typst_page_document(list(case$x), list(case$topics), page = page, rules = breakable_only, captions = "Capword"))
-    expect_identical(c(word_pages(alone$pages, "Capword"), word_pages(alone$pages, "row001")), 1:2)
+    expect_identical(c(word_pages(alone$pages, "Capword"), word_pages(alone$pages, "row001")), 1:2, info = case$name)
     kept <- compile_typst_pages(typst_page_document(list(case$x), list(case$topics), page = page, captions = "Capword"))
-    expect_identical(c(word_pages(kept$pages, "Capword"), word_pages(kept$pages, "row001")), c(2L, 2L))
-    expect_identical(kept$decisions[c("step", "orientation")], alone$decisions[c("step", "orientation")])
-    expect_identical(kept$decisions$step, 1L)
+    expect_identical(c(word_pages(kept$pages, "Capword"), word_pages(kept$pages, "row001")), c(2L, 2L), info = case$name)
+    expect_identical(kept$decisions[c("step", "orientation")], alone$decisions[c("step", "orientation")], info = case$name)
+    expect_identical(kept$decisions$step, 1L, info = case$name)
   }
 })
 
@@ -1165,17 +1165,17 @@ test_that("a table longer than a page still breaks, its caption once on its firs
   skip_typst_compile_tests()
   long <- data.frame(Parameter = sprintf("row%03d", 1:90), Value = 1:90)
   listing <- data.frame(Subject = rep(sprintf("S%03d", 1:9), each = 10), Parameter = sprintf("row%03d", 1:90), Value = 1:90)
-  for (case in list(list(x = long, topics = character(0)), list(x = listing, topics = "Subject"))) {
+  for (case in list(list(x = long, topics = character(0), name = "long table"), list(x = listing, topics = "Subject", name = "long listing"))) {
     kept <- compile_typst(captioned_document(case$x, case$topics, "Longcaption", 0))
     expect_silent_typst_compile(kept)
-    expect_identical(length(kept$pages), 3L)
-    expect_identical(word_pages(kept$pages, "Longcaption"), 1L)
-    expect_identical(word_pages(kept$pages, "row001"), 1L)
-    expect_identical(word_pages(kept$pages, "row090"), 3L)
+    expect_identical(length(kept$pages), 3L, info = case$name)
+    expect_identical(word_pages(kept$pages, "Longcaption"), 1L, info = case$name)
+    expect_identical(word_pages(kept$pages, "row001"), 1L, info = case$name)
+    expect_identical(word_pages(kept$pages, "row090"), 3L, info = case$name)
     # Where no caption is left alone, the rule moves nothing: every word,
     # the continuation marks among them, is where it is without it.
     plain <- compile_typst(captioned_document(case$x, case$topics, "Longcaption", 0, breakable_only))
-    expect_identical(word_places(kept$pages), word_places(plain$pages))
+    expect_identical(word_places(kept$pages), word_places(plain$pages), info = case$name)
   }
   # The subject running onto the second and the third page is marked there.
   marks <- compile_typst(captioned_document(listing, "Subject", "Longcaption", 0))
