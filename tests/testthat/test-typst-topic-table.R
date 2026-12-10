@@ -460,6 +460,13 @@ test_that(".typst_topic_words lists each word once, splitting where Typst can br
   expect_identical(.typst_topic_words(c("", " ")), "()")
 })
 
+test_that(".typst_strong_word_array lists each word once, written strong", {
+  expect_identical(.typst_strong_word_array(c("Dose group", "Dose")), "([*Dose*], [*group*],)")
+  # No words at all: an empty array, as for a column named only with spaces.
+  expect_identical(.typst_strong_word_array(c("", " ")), "()")
+  expect_identical(.typst_header_words(c("Dose group", " ")), c("([*Dose*], [*group*],)", "()"))
+})
+
 test_that(".typst_topic_repeat_values gives the values of the cells that can show a marked repeat", {
   # Of S1 (three rows), S2 (one row) and S3 (two rows), the rows after a
   # group's first hold S1 and S3.

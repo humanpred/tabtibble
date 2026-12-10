@@ -788,7 +788,7 @@
 .typst_strong_word_array <- function(texts) {
   words <- unlist(strsplit(texts, "[ \t\r\n\f\v]+"))
   words <- words[nzchar(words)]
-  .typst_content_array(if (length(words)) sprintf("*%s*", words) else character(0))
+  .typst_content_array(sprintf("*%s*", words))
 }
 
 # The words of each column's header (its name, written strong), one Typst
