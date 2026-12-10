@@ -16,8 +16,8 @@ render_backend_table(x, topic_cols = character(0), caption = NULL, ...)
 
 - topic_cols:
 
-  Character vector of column names to group into repeating topic headers
-  (see
+  Character vector of column names whose values group the rows and
+  repeat on each page (see
   [`render_typst_table()`](https://humanpred.github.io/tabtibble/reference/render_typst_table.md));
   only used by the `"typst"` backend under Quarto. The other backends –
   and `"typst"` itself outside Quarto, see below – ignore it gracefully:

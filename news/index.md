@@ -1,5 +1,110 @@
 # Changelog
 
+## tabtibble 0.0.2.9002
+
+- The `"typst"` backend shows the topic columns of a table
+  (`topic_cols`) in three forms, chosen with the
+  `tabtibble_topic_layout` attribute of the table:
+  - every topic column a column at the left of the table, as LaTeX’s
+    TopicLongTable does (`"column"`, the new default): a topic value is
+    printed in the first row of its group and again in the first row of
+    each page (or page column) the group continues onto, and nowhere
+    else;
+  - every topic column in a heading line above each group’s rows
+    (`"header"`): one line at the left of the table with the topic
+    values, outer to inner (“A, S001”, or “Part: A, Subject: S001” with
+    `tabtibble_topic_labels`), which takes no column width and repeats
+    at the top of each page the group continues onto. Before, each topic
+    column had a line of its own, and the lines were right-aligned when
+    the table’s first column was numeric;
+  - the outermost topic columns in the heading line and the others as
+    columns, for a table too wide to give every topic column a column:
+    one value for each topic column, in their order or named by them,
+    such as `c("header", "column")` or
+    `c(Part = "header", Subject = "column")`. Under each new heading
+    line the columns’ groups start again, and on a page the table
+    continues onto both are repeated. Only the outermost topic columns
+    can be in the heading line; any other choice is an error.
+
+  A table that set `tabtibble_topic_labels` therefore now gets the
+  column layout by default, and that attribute is read only for the
+  heading line. A missing topic value is now a group of its own rather
+  than an error.
+- A topic value or a heading line repeated at the top of a page is
+  followed by a continuation mark, “(continued)”: “S001 (continued)”,
+  “Part: A, Subject: S001 (continued)”. The first one of a group has no
+  mark, and a repeated heading line has it once, at its end. The
+  `tabtibble_topic_continued` attribute of a table gives another mark,
+  or `""` for none. The mark costs a table nothing: with it every row is
+  as tall, and every page holds the same rows, as without it, and no
+  table is refused because of it.
+  - A repeat shows the mark only where that adds no line, which is where
+    the mark fits on the last line of the repeated text. Elsewhere the
+    repeat is the text alone. A topic value with nothing to show
+    (missing or empty) has no line for a mark, and its repeat in a
+    column is as empty as it is.
+  - A table with room for its marks gives it to them: where the table is
+    no wider than the page also with each topic column as wide as its
+    widest marked value, and each heading line with the width of its
+    marked text, the columns get those widths, on every page, and every
+    repeat has its mark. A table that would have to narrow a column for
+    that is laid out as it is without a mark, and so is a table that
+    gives a column a share of its width (a `tabtibble_widths` value such
+    as `"40%"` or `"2fr"`). The room is given to all of a table’s marks
+    or to none.
+  - The mark’s cost is compile time. A table with something to repeat
+    compiles roughly one and a half times as long with the default mark
+    as with none, and two to three times as long when all its topic
+    columns are in the heading line, because a table that asks for room
+    is measured once more in each of Typst’s layout passes. For example,
+    under Typst 0.15.1 a listing of 3,000 rows with two topic columns
+    and five numeric columns compiled in 19.1 s with the mark and in
+    13.5 s without it, and with both topic columns in the heading line
+    in 6.5 s and in 3.3 s. `tabtibble_topic_continued = ""` avoids the
+    cost.
+- A topic value shown in a column is kept in one piece on one page and
+  is not hyphenated. Where Typst has to narrow a topic column, its
+  values wrap between words and the rows of a group are as tall as the
+  group’s wrapped value. A table whose topic value is taller than a page
+  has room for, or whose topic column is narrower than the longest word
+  of its values, is refused with a Typst compile error, instead of being
+  laid out wrongly. The error names the table (by its caption) and the
+  column, and says what to do: more width, shorter values, or topic
+  columns in the heading line.
+- A heading line writes a value with nothing to show as “(missing)” when
+  it is missing and “(blank)” when it is empty (“Part: A, Subject:
+  (missing)”). Before, the place was left empty (“, c”), and a line of
+  only such values made Typst warn about emphasis with no text in it.
+- A heading line is never refused, which is its limit, as it was before
+  these changes: Typst lays it out like any header row, so a word in it
+  wider than the table runs over the table’s edge, and a line so tall
+  that it leaves no room for a row under it on a page runs off the page.
+- Text in a table, a column name, a topic value or a caption now renders
+  as the characters it is made of. Before, Typst read more of it as
+  markup than was escaped: a `//` started a comment and the rest of the
+  cell was lost, a leading `-`, `+` or `=` became a bullet, a number or
+  a heading, `~` a no-break space, `--` and `...` a dash and an
+  ellipsis, and `'` and `"` typographic quotes. In the `"typst"` backend
+  the `-` of a date, or of a text before a digit, was shown as a minus
+  sign (U+2212); it is now the hyphen-minus the text has. A line end in
+  a text is shown as a space, as a run of spaces is; a blank line in a
+  column name or in a topic value of a heading line used to stop the
+  compile (“unclosed delimiter”).
+- In the `"typst"` backend a number prints a typographic minus. In a
+  cell of a numeric column (integer or double: the columns that are
+  right-aligned by default), the sign of the number and the sign of its
+  exponent are the minus sign U+2212. tabtibble writes that character
+  itself, so the rule is the same under every Typst version, and it goes
+  by the column’s type, not by how a text reads: a column of text, a
+  factor, a date or a date-time, a column name, a caption and the
+  continuation mark show exactly the characters they have, and a
+  hyphen-minus in them stays one (“-1.5” in a text, “2024-01-05”). A
+  numeric topic column is a numeric column: its values have the minus
+  sign in their column and in a heading line. A column named in
+  `tabtibble_typst_raw` is written as given. The rule is the `"typst"`
+  backend’s alone; the other backends hand their cells to knitr,
+  tinytable, gt or flextable as before.
+
 ## tabtibble 0.0.2.9001
 
 - The `"typst"` backend frames each table’s data with a rule under the

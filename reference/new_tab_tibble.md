@@ -20,9 +20,9 @@ new_tab_list(x)
   the `tbl-` prefix – see
   [`derive_label()`](https://humanpred.github.io/tabtibble/reference/derive_label.md))
   and `topic_cols` (list column, one character vector per table, naming
-  columns – in outer-to-inner order – that the `"typst"` backend groups
-  into repeating topic headers instead of repeating their values on
-  every row; see
+  columns – in outer-to-inner order – whose values the `"typst"` backend
+  prints once for each group of rows, and again on each page the group
+  continues onto, instead of repeating them on every row; see
   [`render_typst_table()`](https://humanpred.github.io/tabtibble/reference/render_typst_table.md)).
   When `label` is absent or `NA`/empty for a row, a stable label is
   derived from that row's caption, so re-rendering the same caption

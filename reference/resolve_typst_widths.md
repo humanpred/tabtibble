@@ -5,7 +5,7 @@ Resolve per-column Typst column widths
 ## Usage
 
 ``` r
-resolve_typst_widths(x, widths = NULL)
+resolve_typst_widths(x, widths = NULL, n_lead = 0L)
 ```
 
 ## Arguments
@@ -21,6 +21,11 @@ resolve_typst_widths(x, widths = NULL)
   `".5in"`, or `"40%"`, or a fraction such as `"2fr"`), either all named
   by column (each column once, no other names) or none named, in column
   order.
+
+- n_lead:
+
+  The number of columns written before the data columns (topic columns
+  shown as columns); each takes its automatic width.
 
 ## Value
 
