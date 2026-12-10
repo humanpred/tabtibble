@@ -255,3 +255,91 @@ word_places <- function(pages, drop = character(0)) {
   })
   do.call(rbind, places)
 }
+
+# The number of lines of a compiled document that have any of `words`: a
+# text of these words that wraps has a line more.
+lines_with <- function(pages, words) {
+  places <- word_places(pages)
+  nrow(unique(places[places$text %in% words, c("page", "y")]))
+}
+
+# A document of one table with topic columns, with the table told which of
+# its rows start a page by the test and not by where its rows are: every
+# row (each cell that can show a repeat then shows it), or none.
+#
+# @param src Typst source lines; the line that asks where the rows are must
+#   be there once.
+# @param shown Whether every row is said to start a page.
+tell_repeats <- function(src, shown) {
+  asks <- grep("^  let starts = tabtibble-topic-starts\\(id, [0-9]+\\)$", src)
+  expect_identical(length(asks), 1L)
+  rows <- sub("^  let starts = tabtibble-topic-starts\\(id, ([0-9]+)\\)$", "\\1", src[asks])
+  src[asks] <- if (shown) sprintf("  let starts = range(%s).map(row => true)", rows) else "  let starts = ()"
+  src
+}
+
+# The part of each page that one of several tables in a document has: from
+# the table's column header on that page down to the next column header of
+# another table, or to the page's end.
+#
+# @param pages `pdftools::pdf_data()` of the PDF.
+# @param header A word that only this table's column header has.
+# @param others Such a word for each of the other tables.
+# @returns `pages`, each with only the table's words (none where the table
+#   is not on the page).
+table_parts <- function(pages, header, others) {
+  lapply(pages, function(page) {
+    top <- page$y[page$text == header]
+    if (length(top) == 0) {
+      return(page[0, ])
+    }
+    below <- page$y[page$text %in% others & page$y > top]
+    page[page$y >= top & page$y < min(below, Inf), ]
+  })
+}
+
+# Which pages have rows of a table.
+pages_with <- function(pages, d) {
+  vapply(pages, function(page) any(d$id %in% page$text), logical(1))
+}
+
+# A document that compiles only when the width of a table as the package
+# measures it is the width of the whole table measured. It prints that
+# width, and whether the package measured it from the table's cells
+# ("cells") or had to measure the table whole ("whole"): the source of a
+# table that asks for room for its marks, up to where the table is called,
+# and then both measures of the table it asks with.
+typst_width_check <- function(x, topic_cols, ...) {
+  src <- typst_table_document(x, topic_cols, ...)
+  from <- which(src == "  let claim = tabtibble-topic-width(tabtibble-topic-table(")
+  to <- which(src == "  )) + 0.01pt <= size.width")
+  call <- grep("^#layout\\(size => ", src)
+  expect_identical(c(length(from), length(to), length(call)), c(1L, 1L, 1L))
+  c(
+    src[seq_len(call - 1)],
+    "#context {",
+    "  let whole = tabtibble-topic-table(",
+    src[(from + 1):(to - 1)],
+    "  )",
+    "  let measured = measure(whole).width",
+    "  let width = tabtibble-topic-width(whole)",
+    "  assert(",
+    "    calc.abs(measured - width) < 0.0001pt,",
+    "    message: \"the whole table is \" + repr(measured) + \" wide and was measured as \" + repr(width),",
+    "  )",
+    "  [width #measured #if tabtibble-topic-cells(whole) == none [whole] else [cells]]",
+    "}",
+    "])"
+  )
+}
+
+# Expect the width of a table as the package measures it to be that of the
+# whole table measured, to be `width` as Typst prints a length (in points,
+# to the hundredth), and to have been measured `from` the table's "cells"
+# or from the "whole" table.
+expect_table_width <- function(x, topic_cols, width, from, ...) {
+  compiled <- compile_typst(typst_width_check(x, topic_cols, ...))
+  expect_silent_typst_compile(compiled)
+  # One line of three words, left to right.
+  expect_identical(compiled$pages[[1]]$text[order(compiled$pages[[1]]$x)], c("width", width, from))
+}

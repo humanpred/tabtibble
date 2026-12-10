@@ -32,7 +32,8 @@
   `tabtibble_topic_continued` attribute of a table gives another mark, or
   `""` for none. The mark costs a table nothing: with it every row is as
   tall, and every page holds the same rows, as without it, and no table is
-  refused because of it.
+  refused because of it (the third point below has the one exception to
+  the rows).
   * A repeat shows the mark only where that adds no line, which is where
     the mark fits on the last line of the repeated text. Elsewhere the
     repeat is the text alone. A topic value with nothing to show (missing
@@ -46,15 +47,37 @@
     as it is without a mark, and so is a table that gives a column a share
     of its width (a `tabtibble_widths` value such as `"40%"` or `"2fr"`).
     The room is given to all of a table's marks or to none.
-  * The mark's cost is compile time. A table with something to repeat
-    compiles roughly one and a half times as long with the default mark as
-    with none, and two to three times as long when all its topic columns
-    are in the heading line, because a table that asks for room is measured
-    once more in each of Typst's layout passes. For example, under Typst
-    0.15.1 a listing of 3,000 rows with two topic columns and five numeric
-    columns compiled in 19.1 s with the mark and in 13.5 s without it, and
-    with both topic columns in the heading line in 6.5 s and in 3.3 s.
-    `tabtibble_topic_continued = ""` avoids the cost.
+  * Whether a table has that room is judged with the column header in its
+    row, every heading line in the row of the first one, and every other
+    cell in the first row under the column header. A rule of the document
+    for the column header's row (`#show table.cell.where(y: 0): strong`)
+    is taken as it applies; a rule for a row further down by the row's
+    number is not. Where such a rule makes cells narrower than they would
+    be in the first row, a table with room can go without asking for it,
+    and its repeats have no mark. Where it makes them wider, a table can
+    ask for room it has not: Typst then narrows its columns as it does
+    those of any table wider than its place, and a cell can wrap that does
+    not without the mark. Nothing is refused or runs out of the table.
+  * Topic columns and the mark cost compile time, and a table without them
+    is the measure. How much depends on the Typst version, the machine and
+    the table: of a long listing, the table with its topic columns as
+    columns has been measured at one and a half to three times the compile
+    time of the same cells in a plain table, and with the default mark at
+    two to three times (the lower figures under Typst 0.15.1, the higher
+    under 0.14.2). The mark's part is that a table that asks for room is
+    measured once more in each of Typst's layout passes. With every topic
+    column in the heading line the table takes about as long as a plain
+    table, and with the mark one and a half to two times as long. For
+    example, a listing of 3,000 rows with two topic columns and five
+    numeric columns compiled
+    * under Typst 0.15.1 in 3.0 s as a plain table, in 4.7 s with its topic
+      columns and no mark, and in 6.5 s with the default mark; with both
+      topic columns in the heading line, in 2.6 s and in 4.9 s;
+    * under Typst 0.14.2, on another machine, in 2.6 s, 4.5 s and 6.0 s, and
+      in 2.1 s and 4.3 s.
+
+    A short table differs less. `tabtibble_topic_continued = ""` avoids the
+    mark's part.
 * A topic value shown in a column is kept in one piece on one page and is
   not hyphenated. Where Typst has to narrow a topic column, its values wrap
   between words and the rows of a group are as tall as the group's wrapped
@@ -63,6 +86,14 @@
   refused with a Typst compile error, instead of being laid out wrongly.
   The error names the table (by its caption) and the column, and says what
   to do: more width, shorter values, or topic columns in the heading line.
+* A table with topic columns shown as columns writes one element of
+  metadata for each of its rows, which shows nothing (the label
+  `<tabtibble-topic-row>`; the value says which table and which row), and
+  finds the rows that start a page from where its own were laid out. A
+  document's own `query(metadata)` sees these elements. A table reads only
+  those of its own rows, so a table in a page header, a table in a cell of
+  another table, and a table printed twice each repeat their own values,
+  whatever else in the document has that label.
 * A heading line writes a value with nothing to show as "(missing)" when it
   is missing and "(blank)" when it is empty ("Part: A, Subject:
   (missing)"). Before, the place was left empty (", c"), and a line of only
