@@ -33,9 +33,10 @@ derives a label from each caption via \code{derive_label()}.}
 vector of column names whose values group the rows and repeat on each
 page (used only by the \code{"typst"} backend; see \code{render_typst_table()}); \code{NULL}
 (the default) is treated as an empty vector for every table. Before a
-table using the \code{"typst"} backend, a Typst rule allowing its figure to
-break across pages is emitted ahead of the table's own crossref div --
-see \code{emit_typst_breakable_figure_rule()}.}
+table using the \code{"typst"} backend, Typst rules are emitted ahead of the
+table's own crossref div that let its figure break across pages and keep
+its caption on the page of its first rows, never alone at the foot of a
+page -- see \code{emit_typst_figure_rules()}.}
 
 \item{print_fun}{Override the default printing using \code{print_tabtibble}. If
 provided it is a function taking arguments of \code{x} (one data.frame to
