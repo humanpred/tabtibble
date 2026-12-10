@@ -90,7 +90,8 @@ The continuation mark is "(continued)". The
 single string, or `""` for no mark: a repeated value is then the value
 alone. The mark costs a table nothing: with the mark every row is as
 tall, and every page holds the same rows, as without it, and no table is
-refused because of it.
+refused because of it. (The last point below has the one exception to
+the rows, in a document with rules for rows by their number.)
 
 - A repeat shows the mark only where that adds no line: where the text
   with the mark takes no more lines, in the width the text has, than the
@@ -108,12 +109,35 @@ refused because of it.
   such as `"40%"` or `"2fr"`), in which a mark is shown where it happens
   to fit. The room is given to all of a table's marks or to none.
 
-What the mark does cost is compile time. A table with something to
-repeat compiles roughly one and a half times as long with the default
-mark as with none, and two to three times as long when all its topic
-columns are in the heading line: a table that asks for room is measured
-once more in each of the passes in which Typst lays a document out.
-`"tabtibble_topic_continued"` of `""` avoids the cost.
+- Whether a table has that room is judged with the column header in its
+  row, with every heading line in the row of the first one, and with
+  every other cell in the first row under the column header. So a rule
+  of the document for the column header's row
+  (`#show table.cell.where(y: 0): strong`) is taken as it applies, and a
+  rule for a row further down by the row's number (every other row, or
+  the last one) is not. That is the limit of the judgment, and what it
+  costs depends on what such a rule does to the width of a cell. Where
+  the cells are narrower in their rows than they would be in the first
+  one, a table with room can go without asking for it, and repeats are
+  shown without their mark. Where they are wider, a table can ask for
+  room it has not: Typst then narrows its columns as it does those of
+  any table wider than its place, and a cell can wrap that does not
+  without the mark. Nothing is refused or runs out of the table in
+  either case; `"tabtibble_topic_continued"` of `""` keeps the layout
+  from depending on it.
+
+Topic columns and the mark cost compile time, and how much depends on
+the Typst version, the machine and the table. Of a long listing, a table
+with its topic columns as columns has been measured at one and a half to
+three times the compile time of the same cells in a plain table, and
+with the default mark at two to three times: about 1.6 and 2.2 times
+under Typst 0.15.1, and from 1.7 and 2.1 to 2.8 and 3.1 times under
+Typst 0.14.2. The mark's part is that a table that asks for room is
+measured once more in each of the passes in which Typst lays a document
+out. With every topic column in the heading line the table takes about
+as long as a plain table, and with the mark one and a half to two times
+as long, under either version. A short table differs less.
+`"tabtibble_topic_continued"` of `""` avoids the mark's part.
 
 The three forms this gives:
 
@@ -131,6 +155,17 @@ The three forms this gives:
   new heading line the columns' groups start again, and on a page the
   table continues onto both the heading line and the columns' values are
   repeated, each with the mark where it has room.
+
+A table with topic columns shown as columns finds the rows that start a
+page from where its rows were laid out. For that it writes one element
+of metadata for each of its rows, which shows nothing: it has the label
+`<tabtibble-topic-row>`, and as its value a dictionary of the `table` it
+is of (the location the table is written at) and the number of its
+`row`. So a document's own `query(metadata)` finds one such element for
+each row of each of these tables among its own metadata. A table reads
+only the elements of its own rows: a table in a page header, a table in
+a cell of another, the same table printed twice, and other metadata with
+that label do not change what it repeats.
 
 Other attributes of `x` adjust the table. Those for columns are for the
 data columns (the columns not in `topic_cols`):
