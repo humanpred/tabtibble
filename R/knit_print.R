@@ -240,9 +240,10 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #'   vector of column names whose values group the rows and repeat on each
 #'   page (used only by the `"typst"` backend; see `render_typst_table()`); `NULL`
 #'   (the default) is treated as an empty vector for every table. Before a
-#'   table using the `"typst"` backend, a Typst rule allowing its figure to
-#'   break across pages is emitted ahead of the table's own crossref div --
-#'   see `emit_typst_breakable_figure_rule()`.
+#'   table using the `"typst"` backend, Typst rules are emitted ahead of the
+#'   table's own crossref div that let its figure break across pages and keep
+#'   its caption on the page of its first rows, never alone at the foot of a
+#'   page -- see `emit_typst_figure_rules()`.
 #' @param print_fun Override the default printing using `print_tabtibble`. If
 #'   provided it is a function taking arguments of `x` (one data.frame to
 #'   print), `caption` (the caption for that data.frame), and `...`.
@@ -316,7 +317,7 @@ knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL
       }
       if (identical(mode, "quarto")) {
         if (is.null(print_fun) && identical(backend, "typst") && is.data.frame(x[[idx]])) {
-          emit_typst_breakable_figure_rule()
+          emit_typst_figure_rules()
         }
         cat("::: {#tbl-", label[[idx]], "}\n\n", sep = "")
       }

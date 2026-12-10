@@ -1666,16 +1666,35 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
   list(defs = defs, call = call, member = member)
 }
 
-# Long raw-Typst tables must be allowed to break across pages: Typst's
-# `figure` is non-breakable by default (verified against Typst 0.14.2 --
-# without this, a table taller than one page overlaps itself rather than
-# continuing onto the next page). This must be emitted as its own top-level
-# `{=typst}` block *before* the table's `::: {#tbl-<label>}` div, not
-# inside it: a `#show` rule placed inside the div ends up nested inside
-# Quarto's own `#figure(...)` call for that div (its content becomes the
-# figure's body argument), too late to affect whether that figure itself is
-# breakable.
-emit_typst_breakable_figure_rule <- function() {
-  cat("```{=typst}\n#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: true)\n```\n\n")
+# The Typst rules for the figures Quarto writes a table in
+# (`kind: "quarto-float-tbl"`, caption at the top):
+#
+# * A long table must be allowed to break across pages: Typst's `figure` is
+#   non-breakable by default (verified against Typst 0.14.2 -- without this,
+#   a table taller than one page overlaps itself rather than continuing onto
+#   the next page).
+# * The caption stays on the page of the table's first rows: a caption is
+#   laid out as a block, and a sticky block is moved to the next page with
+#   what follows it rather than left alone at the foot of a page. Both are
+#   show-set rules, so they can be written before every table: a show rule
+#   with a function, repeated, nests, and some 40 tables exceed Typst's
+#   maximum show rule depth.
+#
+# @returns A character vector of Typst source lines.
+# @keywords internal
+.typst_figure_rules <- function() {
+  c(
+    "#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: true)",
+    "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)"
+  )
+}
+
+# The rules of `.typst_figure_rules()` must be emitted as their own top-level
+# `{=typst}` block *before* the table's `::: {#tbl-<label>}` div, not inside
+# it: a `#show` rule placed inside the div ends up nested inside Quarto's own
+# `#figure(...)` call for that div (its content becomes the figure's body
+# argument), too late to affect that figure itself.
+emit_typst_figure_rules <- function() {
+  cat("```{=typst}\n", paste(.typst_figure_rules(), collapse = "\n"), "\n```\n\n", sep = "")
   invisible(NULL)
 }

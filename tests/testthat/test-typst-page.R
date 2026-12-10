@@ -247,12 +247,12 @@ test_that("a wrapper takes the first step its tables pass, in order", {
     forced <- fx$d
     if (length(fx$topics)) attr(forced, "tabtibble_topic_layout") <- form_layout(expected$form[[i]], 1L)
     figure <- c(
-      "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [Table 1], [",
+      "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: figure.caption(position: top, [Table 1]), [",
       typst_table_source(forced, fx$topics),
       "])"
     )
     alone <- compile_typst(c(
-      page_letter, "#set text(size: 10pt)", "#show figure: set block(breakable: true)", "Text before the tables.", "",
+      page_letter, "#set text(size: 10pt)", .typst_figure_rules(), "Text before the tables.", "",
       if (landscape) c("#page(flipped: true)[", figure, "]") else figure,
       "Text after the tables."
     ))
@@ -672,9 +672,9 @@ test_that("a rule for the column header's row that widens its text changes no de
       forced <- d
       attr(forced, "tabtibble_topic_layout") <- form_layout(res$decisions$form, 1L)
       landscape <- res$decisions$orientation == "landscape"
-      figure <- c("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [Table 1], [", typst_table_source(forced, "T1"), "])")
+      figure <- c("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: figure.caption(position: top, [Table 1]), [", typst_table_source(forced, "T1"), "])")
       alone <- compile_typst(c(
-        page, "#set text(size: 11pt)", "#show figure: set block(breakable: true)", "Text before the tables.", "",
+        page, "#set text(size: 11pt)", .typst_figure_rules(), "Text before the tables.", "",
         if (landscape) c("#page(flipped: true)[", figure, "]") else figure, "Text after the tables."
       ))
       expect_silent_typst_compile(alone)
@@ -782,8 +782,8 @@ test_that("tables no taller than one page together stay on the home page, whatev
   expect_identical(length(res$pages), 1L)
   # Written as the table on the home page, word for word.
   alone <- compile_typst(c(
-    page_letter, "#set text(size: 10pt)", "#show figure: set block(breakable: true)", "Text before the tables.", "",
-    "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [Table 1], [", typst_table_source(d), "])",
+    page_letter, "#set text(size: 10pt)", .typst_figure_rules(), "Text before the tables.", "",
+    "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: figure.caption(position: top, [Table 1]), [", typst_table_source(d), "])",
     "#block[A footnote.]", "Text after the tables."
   ))
   expect_silent_typst_compile(alone)
@@ -1072,4 +1072,93 @@ test_that("a short table of wrapping text stays on the portrait page", {
     ignore_attr = TRUE
   )
   expect_identical(res$landscape, FALSE)
+})
+
+# A table in the figure Quarto writes it in (caption at the top), after an
+# empty space of `space` points, on a US letter page.
+captioned_document <- function(x, topic_cols, caption, space, rules = .typst_figure_rules()) {
+  c(
+    page_letter, "#set text(size: 10pt)", rules, sprintf("#v(%dpt)", space),
+    sprintf("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: figure.caption(position: top, [%s]), [", caption),
+    typst_table_source(x, topic_cols),
+    "])"
+  )
+}
+
+# The rules without the caption kept with the first rows: what a document
+# has without it.
+breakable_only <- .typst_figure_rules()[[1]]
+
+# Two tables in one wrapper: the first of `k` rows, then a short one.
+caption_pair <- function(k) {
+  list(data.frame(Parameter = sprintf("f%03d", seq_len(k)), Value = seq_len(k)), data.frame(Parameter = sprintf("s%03d", 1:3), Value = 1:3))
+}
+
+# Whether the second table of `caption_pair()` has its caption on another
+# page than its first row.
+second_caption_apart <- function(k, rules) {
+  res <- compile_typst_pages(typst_page_document(caption_pair(k), page = page_letter, asked = "landscape", rules = rules, captions = c("Firstcap", "Secondcap")))
+  !identical(word_pages(res$pages, "Secondcap"), word_pages(res$pages, "s001"))
+}
+
+test_that("a table's caption is never left alone at the foot of a page, alone or in a wrapper", {
+  skip_typst_compile_tests()
+  plain <- data.frame(Parameter = sprintf("row%03d", 1:3), Value = 1:3)
+  topics <- data.frame(Subject = rep(c("S001", "S002"), each = 2), Parameter = sprintf("row%03d", 1:4), Value = 1:4)
+  cases <- list(list(x = plain, topics = character(0)), list(x = topics, topics = "Subject"))
+  for (case in cases) {
+    # The space leaves room for the caption at the foot of the first page,
+    # and none for a row under it. Without the rule, the caption is left
+    # there.
+    alone <- compile_typst(captioned_document(case$x, case$topics, "Capword", 620, breakable_only))
+    expect_silent_typst_compile(alone)
+    expect_identical(word_pages(alone$pages, "Capword"), 1L)
+    expect_identical(word_pages(alone$pages, "row001"), 2L)
+    # With it, the caption is on the page of the first row, once.
+    kept <- compile_typst(captioned_document(case$x, case$topics, "Capword", 620))
+    expect_silent_typst_compile(kept)
+    expect_identical(word_pages(kept$pages, "Capword"), 2L)
+    expect_identical(word_pages(kept$pages, "row001"), 2L)
+    expect_identical(sum(kept$pages[[2]]$text == "Capword"), 1L)
+    # The same in a page wrapper, which decides the portrait page either way.
+    page <- c(page_letter, "#v(600pt)")
+    alone <- compile_typst_pages(typst_page_document(list(case$x), list(case$topics), page = page, rules = breakable_only, captions = "Capword"))
+    expect_identical(c(word_pages(alone$pages, "Capword"), word_pages(alone$pages, "row001")), 1:2)
+    kept <- compile_typst_pages(typst_page_document(list(case$x), list(case$topics), page = page, captions = "Capword"))
+    expect_identical(c(word_pages(kept$pages, "Capword"), word_pages(kept$pages, "row001")), c(2L, 2L))
+    expect_identical(kept$decisions[c("step", "orientation")], alone$decisions[c("step", "orientation")])
+    expect_identical(kept$decisions$step, 1L)
+  }
+})
+
+test_that("on landscape pages a table's caption stays with its first rows too", {
+  skip_typst_compile_tests()
+  # The second table's caption after a first table of 20 to 28 rows: at
+  # 23 to 25 rows it falls at the foot of a landscape page.
+  ks <- 20:28
+  apart <- vapply(ks, second_caption_apart, logical(1), rules = breakable_only)
+  expect_identical(ks[apart], 23:25)
+  kept <- vapply(ks, second_caption_apart, logical(1), rules = .typst_figure_rules())
+  expect_false(any(kept))
+})
+
+test_that("a table longer than a page still breaks, its caption once on its first page, and its continuation marks as before", {
+  skip_typst_compile_tests()
+  long <- data.frame(Parameter = sprintf("row%03d", 1:90), Value = 1:90)
+  listing <- data.frame(Subject = rep(sprintf("S%03d", 1:9), each = 10), Parameter = sprintf("row%03d", 1:90), Value = 1:90)
+  for (case in list(list(x = long, topics = character(0)), list(x = listing, topics = "Subject"))) {
+    kept <- compile_typst(captioned_document(case$x, case$topics, "Longcaption", 0))
+    expect_silent_typst_compile(kept)
+    expect_identical(length(kept$pages), 3L)
+    expect_identical(word_pages(kept$pages, "Longcaption"), 1L)
+    expect_identical(word_pages(kept$pages, "row001"), 1L)
+    expect_identical(word_pages(kept$pages, "row090"), 3L)
+    # Where no caption is left alone, the rule moves nothing: every word,
+    # the continuation marks among them, is where it is without it.
+    plain <- compile_typst(captioned_document(case$x, case$topics, "Longcaption", 0, breakable_only))
+    expect_identical(word_places(kept$pages), word_places(plain$pages))
+  }
+  # The subject running onto the second and the third page is marked there.
+  marks <- compile_typst(captioned_document(listing, "Subject", "Longcaption", 0))
+  expect_identical(vapply(marks$pages, count_word, integer(1), word = "(continued)"), c(0L, 1L, 1L))
 })

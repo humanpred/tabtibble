@@ -1407,20 +1407,21 @@ test_that("the other backends ignore the Typst-only attributes, and escape a raw
   }
 })
 
-test_that("emit_typst_breakable_figure_rule emits the expected raw block", {
-  out <- capture.output(emit_typst_breakable_figure_rule())
+test_that("emit_typst_figure_rules emits the figure rules as one raw block", {
+  out <- capture.output(emit_typst_figure_rules())
   expect_identical(
     out,
     c(
       "```{=typst}",
       "#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: true)",
+      "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)",
       "```",
       ""
     )
   )
 })
 
-test_that("knit_print emits the breakable-figure rule before the div, only for the typst backend under Quarto", {
+test_that("knit_print emits the figure rules before the div, only for the typst backend under Quarto", {
   d_tab <- new_tab_tibble(
     tibble::tibble(table = list(data.frame(x = 1)), caption = "x", label = "typ")
   )
@@ -1430,6 +1431,7 @@ test_that("knit_print emits the breakable-figure rule before the div, only for t
       expect_identical(out[1], "```{=typst}")
       expect_true(any(grepl("breakable: true", out, fixed = TRUE)))
       expect_true(which(grepl("breakable: true", out, fixed = TRUE)) < which(out == "::: {#tbl-typ}"))
+      expect_identical(out[2:3], .typst_figure_rules())
     })
     with_tabtibble_backend("markdown", {
       out <- capture.output(suppressWarnings(knit_print(d_tab)))

@@ -3,12 +3,13 @@
 # what a decision depends on, and the text is filler.
 
 # A page like a report's: US letter, 1.25in margins, 11pt text, and tables
-# with 6pt insets and no stroke, in breakable figures.
+# with 6pt insets and no stroke, in figures with tabtibble's rules (see
+# `.typst_figure_rules()`).
 page_report <- c(
   "#set page(paper: \"us-letter\", margin: 1.25in)",
   "#set text(size: 11pt)",
   "#set table(inset: 6pt, stroke: none)",
-  "#show figure: set block(breakable: true)"
+  .typst_figure_rules()
 )
 
 filler_words <- c("lorem", "ipsum", "dolor", "sit", "amet", "elit", "sed", "do")
