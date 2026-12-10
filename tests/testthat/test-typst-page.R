@@ -890,3 +890,186 @@ test_that("the one-page rule counts what is written around the tables", {
   expect_identical(res$decisions$step, c(2L, 2L))
   expect_identical(res$decisions$one_page, c(FALSE, FALSE))
 })
+
+# One wide listing of `wide_listing_shapes` in its own wrapper, as a report
+# prints each listing.
+wide_listing_wrapper <- function(i) {
+  s <- wide_listing_shapes[i, ]
+  typst_page_wrapper(
+    list(wide_listing(s$topics, s$topic_words, s$word_chars, s$n_num, s$upper)),
+    list(paste0("Group", seq_len(s$topics))),
+    captions = sprintf("Wide listing %d", i), labels = sprintf("tbl-wide-%d", i)
+  )
+}
+
+test_that("wide listings of long words, each in its own wrapper, take every step, and run over only at the last resort", {
+  skip_typst_compile_tests()
+  # The step and the form of each shape, in the order of wide_listing_shapes.
+  steps <- paste0(
+    "111111112111111122112122112232112232213233213233111122212222112232122232",
+    "212233213233223333223333212222222222223233223233223333223333323333323333",
+    "224244224244424444424444424444424444444444444444444444444444444444444444",
+    "444444444444444444444444555555555555555555555555555555555555555555555555"
+  )
+  forms <- paste0(
+    "000000000000000000000000000020000020001022001022000000000000000020000020",
+    "000032002032002233002233000000000000002033002033002233002233102233102233",
+    "001011001011101122101122102232102232112233112233112233112233112233112233",
+    "112233112233112233112233112233112233112233112233112233112233112233112233"
+  )
+  step <- as.integer(strsplit(steps, "", fixed = TRUE)[[1]])
+  form <- as.integer(strsplit(forms, "", fixed = TRUE)[[1]])
+  expect_identical(as.vector(table(step)), c(35L, 72L, 47L, 86L, 48L))
+  orientation <- c("portrait", "landscape", "portrait", "landscape", "landscape")
+  # Twelve wrappers to a document: one document of all 288 takes about 12 GB
+  # to compile, twelve well under 1 GB.
+  n <- nrow(wide_listing_shapes)
+  for (chunk in split(seq_len(n), (seq_len(n) - 1L) %/% 12L)) {
+    res <- compile_typst_pages(c(page_report, unlist(lapply(chunk, wide_listing_wrapper))))
+    for (k in seq_along(chunk)) {
+      i <- chunk[[k]]
+      expect_identical(
+        res$decisions[k, c("wrapper", "step", "orientation", "form", "overruns")],
+        data.frame(
+          wrapper = k, step = step[[i]], orientation = orientation[[step[[i]]]], form = form[[i]],
+          overruns = if (step[[i]] == 5L) "true" else "false"
+        ),
+        ignore_attr = TRUE
+      )
+    }
+  }
+})
+
+test_that("a topic column narrower than a word of its values is laid out by a wrapper in every layout, without running over", {
+  skip_typst_compile_tests()
+  d <- data.frame(Grouped = rep("AAAAAAAAAAAAAAz0", 2), Parameter = c(dotted_names[[2]], "cmax"))
+  for (j in 1:8) d[[sprintf("C%02d", j)]] <- "x"
+  attr(d, "tabtibble_typst_raw") <- "Parameter"
+  attr(d, "tabtibble_topic_labels") <- TRUE
+  doc <- page_report
+  for (layout in c("auto", "column", "header")) {
+    attr(d, "tabtibble_topic_layout") <- layout
+    doc <- c(doc, typst_page_wrapper(list(d), list("Grouped"), captions = sprintf("Narrow word, %s", layout), labels = sprintf("tbl-narrow-%s", layout)))
+  }
+  res <- compile_typst_pages(doc)
+  # As a column, the topic column needs the landscape page's width; in the
+  # heading line, it is set on the portrait page.
+  expect_identical(
+    res$decisions[c("asked", "step", "orientation", "form", "overruns")],
+    data.frame(asked = "auto", step = c(2L, 2L, 1L), orientation = c("landscape", "landscape", "portrait"), form = c(0L, 0L, 1L), overruns = "false"),
+    ignore_attr = TRUE
+  )
+})
+
+test_that("a column layout too wide for any page is the last resort in a wrapper, and refused outside one", {
+  skip_typst_compile_tests()
+  wide <- shape_table(80, shape_spec(
+    c("topic", "topic", "topic", "name", "num", "num", "num", "num", "text"),
+    c(8, 9, 7, 9, 6, 6, 6, 6, 4), c(20, 20, 20, 19, 8, 8, 8, 8, 6),
+    levels = c(2, 4, 8, NA, NA, NA, NA, NA, NA), share = c(1, 1, 1, 0.5, 1, 1, 1, 1, 1)
+  ))
+  layouts <- list("auto", "column", c("header", "header", "column"))
+  doc <- page_report
+  for (k in seq_along(layouts)) {
+    d <- wide$d
+    attr(d, "tabtibble_topic_layout") <- layouts[[k]]
+    doc <- c(doc, typst_page_wrapper(list(d), list(wide$topics), captions = sprintf("Wide %d", k), labels = sprintf("tbl-wide-%d", k)))
+  }
+  res <- compile_typst_pages(doc)
+  # "auto" puts every topic column in the heading line; "column" has no form
+  # that fits, so its table is set as asked, running over; two topic columns
+  # in the line fit the landscape page.
+  expect_identical(
+    res$decisions[c("step", "orientation", "form", "overruns")],
+    data.frame(step = c(3L, 5L, 2L), orientation = c("portrait", "landscape", "landscape"), form = c(3L, 0L, 2L), overruns = c("false", "true", "false")),
+    ignore_attr = TRUE
+  )
+  d <- wide$d
+  attr(d, "tabtibble_topic_layout") <- "column"
+  refused <- compile_typst(c(page_report, typst_table_source(d, wide$topics)))
+  expect_identical(refused$status, 1L)
+  expect_true(any(grepl(sprintf("the topic column \"%s\" is narrower than the longest word of its values", wide$topics[[1]]), refused$output, fixed = TRUE)))
+})
+
+test_that("listings and summaries of common shapes are decided before the last resort in every layout", {
+  skip_typst_compile_tests()
+  sp <- shape_spec
+  concentrations <- sp(c("topic", "topic", "num", "num", "num"), c(4, 7, 34, 33, 35), c(1, 2, 2, 5, 5), hw = c(4, 7, 10, 10, 13), levels = c(2, 12, NA, NA, NA))
+  cases <- list(
+    # one topic column: portrait
+    one_topic = list(
+      list(n = 20, caption = 48, spec = map_spec(13)),
+      list(n = 360, caption = 88, spec = sp(c("topic", "name", "num", "text"), c(7, 9, 5, 4), c(3, 19, 11, 10),
+        len = c(3, 19, 11, 21), levels = c(18, NA, NA, NA), share = c(1, 0.1, 0.3, 0.65)))
+    ),
+    # two topic columns and a long numeric header: too wide for portrait
+    # with both as columns, not with the outer in the heading line
+    turning = list(
+      list(n = 15, caption = 48, spec = map_spec(11)),
+      list(n = 123, caption = 86, spec = listing_spec(11)),
+      list(n = 123, caption = 96, spec = listing_spec(12))
+    ),
+    # three topic columns
+    three_topics = list(
+      list(n = 3, caption = 48, spec = sp(c("text", "text", "text"), c(9, 4, 11), c(7, 8, 13), len = c(7, 15, 32), share = c(1, 0.33, 1))),
+      list(n = 12, caption = 71, spec = sp(c("topic", "topic", "topic", "text", "num", "text"), c(6, 6, 4, 9, 5, 4), c(1, 6, 1, 7, 8, 7),
+        len = c(1, 6, 1, 7, 8, 10), levels = c(2, 4, 8, NA, NA, NA)))
+    ),
+    # numeric columns with long headers
+    long_headers = list(
+      list(n = 143, caption = 48, spec = concentrations),
+      list(n = 143, caption = 58, spec = concentrations)
+    ),
+    # summaries, without topic columns: seven columns fit portrait, eight
+    # do not
+    summary = list(
+      list(n = 20, caption = 37, spec = sp(c("text", "name", "num", "num", "stat", "stat", "stat"), c(4, 9, 1, 1, 9, 17, 20), c(3, 19, 2, 2, 6, 6, 6),
+        hw = c(4, 9, 1, 1, 4, 6, 9), len = c(3, 19, 2, 2, 14, 15, 12), share = c(1, 0.3, 1, 1, 1, 1, 0.95)))
+    ),
+    summary_wide = list(
+      list(n = 60, caption = 37, spec = sp(c("text", "text", "name", "num", "num", "stat", "stat", "stat"), c(4, 9, 9, 1, 1, 9, 17, 20), c(3, 3, 19, 1, 1, 6, 6, 6),
+        hw = c(4, 9, 9, 1, 1, 4, 6, 9), len = c(3, 6, 19, 1, 1, 14, 15, 12), share = c(1, 1, 0.3, 1, 1, 1, 1, 0.95)))
+    )
+  )
+  # For each case, the step, orientation and forms in the layouts "auto",
+  # "column" and "header" (every topic column but the innermost in the
+  # heading line, or the only one).
+  expected <- rbind(
+    data.frame(case = "one_topic", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = c("0,0", "0,0", "0,1")),
+    data.frame(case = "turning", layout = c("auto", "column", "header"), step = c(2L, 2L, 1L), orientation = c("landscape", "landscape", "portrait"), forms = c("0,0,0", "0,0,0", "0,1,1")),
+    data.frame(case = "three_topics", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = c("0,0", "0,0", "0,2")),
+    data.frame(case = "long_headers", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = c("0,0", "0,0", "1,1")),
+    data.frame(case = "summary", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = "0"),
+    data.frame(case = "summary_wide", layout = c("auto", "column", "header"), step = 2L, orientation = "landscape", forms = "0")
+  )
+  for (case in names(cases)) {
+    doc <- c(page_report, unlist(lapply(c("auto", "column", "header"), shape_case_wrapper, case = cases[[case]], label = case)))
+    res <- compile_typst_pages(doc)
+    got <- stats::aggregate(form ~ wrapper + step + orientation + overruns, res$decisions, paste, collapse = ",")
+    got <- got[order(got$wrapper), ]
+    want <- expected[expected$case == case, ]
+    expect_identical(got$step, want$step)
+    expect_identical(got$orientation, want$orientation)
+    expect_identical(got$form, want$forms)
+    expect_identical(got$overruns, rep("false", 3))
+  }
+})
+
+test_that("a short table of wrapping text stays on the portrait page", {
+  skip_typst_compile_tests()
+  two <- shape_table(2, shape_spec(rep("text", 7), c(4, 5, 7, 5, 16, 6, 10), c(3, 9, 13, 13, 3, 15, 3),
+    hw = c(4, 5, 7, 5, 6, 6, 10), len = c(3, 62, 28, 13, 11, 22, 3), piece = c(NA, NA, 8, NA, NA, 8, NA), raw = TRUE))
+  one <- shape_table(1, shape_spec(rep("text", 6), c(5, 7, 5, 15, 6, 10), c(6, 11, 13, 3, 15, 2),
+    hw = c(5, 7, 5, 5, 6, 10), len = c(11, 12, 13, 3, 22, 2), piece = c(NA, 6, NA, NA, 8, NA), raw = TRUE))
+  res <- compile_typst_pages(c(
+    page_report,
+    typst_page_wrapper(list(two$d), captions = "Study design", labels = "tbl-two"),
+    typst_page_wrapper(list(one$d), captions = "Study design", labels = "tbl-one")
+  ))
+  expect_identical(
+    res$decisions[c("step", "orientation", "form", "overruns", "one_page")],
+    data.frame(step = 1L, orientation = "portrait", form = 0L, overruns = "false", one_page = c(TRUE, FALSE)),
+    ignore_attr = TRUE
+  )
+  expect_identical(res$landscape, FALSE)
+})

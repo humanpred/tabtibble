@@ -13,31 +13,48 @@
 # @returns A character vector of Typst source lines.
 typst_page_document <- function(tables, topic_cols = NULL, page = "#set page(paper: \"us-letter\", margin: 1in)",
                                 asked = "auto", limit = NULL, between = character(0), size = "10pt", captioned = TRUE) {
-  if (is.null(topic_cols)) topic_cols <- rep(list(character(0)), length(tables))
-  captions <- sprintf("Table %d", seq_along(tables))
-  parts <- lapply(seq_along(tables), function(i) .typst_table_parts(tables[[i]], topic_cols[[i]], captions[[i]]))
   c(
     page,
     sprintf("#set text(size: %s)", size),
     "#show figure: set block(breakable: true)",
     "Text before the tables.",
     "",
-    .typst_page_open(parts, as.list(sprintf("tbl-%d", seq_along(tables))), resolve_typst_page(asked), resolve_typst_page_limit(limit)),
-    unlist(lapply(seq_along(tables), function(i) {
-      slot <- if (captioned) {
-        c(
-          sprintf("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [%s], [", captions[[i]]),
-          .typst_page_slot(i),
-          "])"
-        )
-      } else {
-        c("", .typst_page_slot(i), "")
-      }
-      c(slot, between)
-    })),
-    .typst_page_close(),
+    typst_page_wrapper(tables, topic_cols, asked = asked, limit = limit, between = between, captioned = captioned),
     "Text after the tables."
   )
+}
+
+# One page wrapper of tables, as `typst_page_document()` writes it; a
+# document can hold several, one after another.
+#
+# @inheritParams typst_page_document
+# @param captions The tables' captions.
+# @param labels The tables' labels, unique in the document.
+# @returns A character vector of Typst source lines.
+typst_page_wrapper <- function(tables, topic_cols = NULL, asked = "auto", limit = NULL, between = character(0), captioned = TRUE,
+                               captions = sprintf("Table %d", seq_along(tables)), labels = sprintf("tbl-%d", seq_along(tables))) {
+  if (is.null(topic_cols)) topic_cols <- rep(list(character(0)), length(tables))
+  parts <- mapply(.typst_table_parts, tables, topic_cols, captions, SIMPLIFY = FALSE)
+  c(
+    .typst_page_open(parts, as.list(labels), resolve_typst_page(asked), resolve_typst_page_limit(limit)),
+    unlist(lapply(seq_along(tables), typst_page_slot_lines, captions = captions, between = between, captioned = captioned)),
+    .typst_page_close()
+  )
+}
+
+# The `i`-th table's slot in a wrapper (see `typst_page_wrapper()`): in a
+# breakable figure with its caption, or alone; then `between`.
+typst_page_slot_lines <- function(i, captions, between, captioned) {
+  slot <- if (captioned) {
+    c(
+      sprintf("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [%s], [", captions[[i]]),
+      .typst_page_slot(i),
+      "])"
+    )
+  } else {
+    c("", .typst_page_slot(i), "")
+  }
+  c(slot, between)
 }
 
 # The page that lists what each wrapper of a document decided (see
