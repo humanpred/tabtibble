@@ -1093,6 +1093,11 @@ test_that("a short table of wrapping text stays on the portrait page", {
   expect_identical(res$landscape, FALSE)
 })
 
+# The caption tests below pin heights in points (the empty space before a
+# table, the rows of the first of two tables) that put a caption at the foot
+# of a page: like the shape tests above, they rest on the metrics of Typst's
+# default font and are re-measured if an upgrade moves them.
+
 # A table in the figure Quarto writes it in (caption at the top), after an
 # empty space of `space` points, on a US letter page.
 captioned_document <- function(x, topic_cols, caption, space, rules = .typst_figure_rules()) {
@@ -1106,7 +1111,7 @@ captioned_document <- function(x, topic_cols, caption, space, rules = .typst_fig
 
 # The rules without the caption kept with the first rows: what a document
 # has without it.
-breakable_only <- .typst_figure_rules()[[1]]
+breakable_only <- .typst_figure_rules()[["breakable"]]
 
 # Two tables in one wrapper: the first of `k` rows, then a short one.
 caption_pair <- function(k) {
@@ -1138,7 +1143,7 @@ test_that("a table's caption is never left alone at the foot of a page, alone or
     expect_silent_typst_compile(kept)
     expect_identical(word_pages(kept$pages, "Capword"), 2L, info = case$name)
     expect_identical(word_pages(kept$pages, "row001"), 2L, info = case$name)
-    expect_identical(sum(kept$pages[[2]]$text == "Capword"), 1L, info = case$name)
+    expect_identical(count_word(kept$pages[[2]], "Capword"), 1L, info = case$name)
     # The same in a page wrapper, which decides the portrait page either way.
     page <- c(page_letter, "#v(600pt)")
     alone <- compile_typst_pages(typst_page_document(list(case$x), list(case$topics), page = page, rules = breakable_only, captions = "Capword"))

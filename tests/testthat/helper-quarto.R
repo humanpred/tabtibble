@@ -165,6 +165,7 @@ compile_typst_table <- function(x, topic_cols = character(0), ...) {
 #
 # @param pages `pdftools::pdf_data()` of the PDF.
 word_pages <- function(pages, word) {
+  # pages_with() looks for the `id` of a table's rows: here the one word.
   which(pages_with(pages, list(id = word)))
 }
 

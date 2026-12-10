@@ -1680,12 +1680,13 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
 #   with a function, repeated, nests, and some 40 tables exceed Typst's
 #   maximum show rule depth.
 #
-# @returns A character vector of Typst source lines.
+# @returns A character vector of Typst source lines, named `breakable` and
+#   `caption_sticky`.
 # @keywords internal
 .typst_figure_rules <- function() {
   c(
-    "#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: true)",
-    "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)"
+    breakable = "#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: true)",
+    caption_sticky = "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)"
   )
 }
 
@@ -1695,6 +1696,6 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL, ...
 # `#figure(...)` call for that div (its content becomes the figure's body
 # argument), too late to affect that figure itself.
 emit_typst_figure_rules <- function() {
-  cat("```{=typst}\n", paste(.typst_figure_rules(), collapse = "\n"), "\n```\n\n", sep = "")
+  cat("```{=typst}\n", paste(unname(.typst_figure_rules()), collapse = "\n"), "\n```\n\n", sep = "")
   invisible(NULL)
 }

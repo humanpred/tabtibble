@@ -1431,7 +1431,7 @@ test_that("knit_print emits the figure rules before the div, only for the typst 
       expect_identical(out[1], "```{=typst}")
       expect_true(any(grepl("breakable: true", out, fixed = TRUE)))
       expect_true(which(grepl("breakable: true", out, fixed = TRUE)) < which(out == "::: {#tbl-typ}"))
-      expect_identical(out[2:3], .typst_figure_rules())
+      expect_identical(out[2:3], unname(.typst_figure_rules()))
     })
     with_tabtibble_backend("markdown", {
       out <- capture.output(suppressWarnings(knit_print(d_tab)))
