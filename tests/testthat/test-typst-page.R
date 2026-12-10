@@ -806,7 +806,8 @@ test_that("tables no taller than one page together stay on the home page, whatev
 test_that("the one-page rule compares the tables and what is written around them with the page's whole text height", {
   skip_typst_compile_tests()
   # The page's height is set from what the tables take together, measured,
-  # a little more and a little less: the boundary does not rest on a font.
+  # a little more and a little less: this test's boundary does not rest on
+  # a font (the shape tests below do).
   d <- long_note_table(rows = 4)
   margin_y <- 72
   probe_page <- sprintf("#set page(width: 8.5in, height: 11in, margin: (x: 1in, y: %spt))", margin_y)
@@ -891,6 +892,13 @@ test_that("the one-page rule counts what is written around the tables", {
   expect_identical(res$decisions$one_page, c(FALSE, FALSE))
 })
 
+# The decisions pinned by the shape tests below (the wide listings, the
+# narrow word, the last resort, the common shapes, the short table) are
+# measured: they rest on the metrics of Typst's default font, Libertinus
+# Serif as bundled with Typst (the tests set none), and on Typst's layout of
+# the page set in `page_report`. A Typst or font upgrade that moves a shape
+# across a boundary changes them; re-measure them then.
+
 # One wide listing of `wide_listing_shapes` in its own wrapper, as a report
 # prints each listing.
 wide_listing_wrapper <- function(i) {
@@ -899,6 +907,15 @@ wide_listing_wrapper <- function(i) {
     list(wide_listing(s$topics, s$topic_words, s$word_chars, s$n_num, s$upper)),
     list(paste0("Group", seq_len(s$topics))),
     captions = sprintf("Wide listing %d", i), labels = sprintf("tbl-wide-%d", i)
+  )
+}
+
+# Which of `wide_listing_shapes` a failure is about.
+wide_listing_info <- function(i) {
+  s <- wide_listing_shapes[i, ]
+  sprintf(
+    "shape %d: %d topic columns of %d words of %d %s letters, %d numeric columns",
+    i, s$topics, s$topic_words, s$word_chars, if (s$upper) "capital" else "lower-case", s$n_num
   )
 }
 
@@ -934,7 +951,8 @@ test_that("wide listings of long words, each in its own wrapper, take every step
           wrapper = k, step = step[[i]], orientation = orientation[[step[[i]]]], form = form[[i]],
           overruns = if (step[[i]] == 5L) "true" else "false"
         ),
-        ignore_attr = TRUE
+        ignore_attr = TRUE,
+        info = wide_listing_info(i)
       )
     }
   }
@@ -991,10 +1009,10 @@ test_that("a column layout too wide for any page is the last resort in a wrapper
   expect_true(any(grepl(sprintf("the topic column \"%s\" is narrower than the longest word of its values", wide$topics[[1]]), refused$output, fixed = TRUE)))
 })
 
-test_that("listings and summaries of common shapes are decided before the last resort in every layout", {
+test_that("tables of common shapes are decided before the last resort in every layout", {
   skip_typst_compile_tests()
   sp <- shape_spec
-  concentrations <- sp(c("topic", "topic", "num", "num", "num"), c(4, 7, 34, 33, 35), c(1, 2, 2, 5, 5), hw = c(4, 7, 10, 10, 13), levels = c(2, 12, NA, NA, NA))
+  long_header_spec <- sp(c("topic", "topic", "num", "num", "num"), c(4, 7, 34, 33, 35), c(1, 2, 2, 5, 5), hw = c(4, 7, 10, 10, 13), levels = c(2, 12, NA, NA, NA))
   cases <- list(
     # one topic column: portrait
     one_topic = list(
@@ -1017,16 +1035,16 @@ test_that("listings and summaries of common shapes are decided before the last r
     ),
     # numeric columns with long headers
     long_headers = list(
-      list(n = 143, caption = 48, spec = concentrations),
-      list(n = 143, caption = 58, spec = concentrations)
+      list(n = 143, caption = 48, spec = long_header_spec),
+      list(n = 143, caption = 58, spec = long_header_spec)
     ),
-    # summaries, without topic columns: seven columns fit portrait, eight
+    # statistics, without topic columns: seven columns fit portrait, eight
     # do not
-    summary = list(
+    statistics = list(
       list(n = 20, caption = 37, spec = sp(c("text", "name", "num", "num", "stat", "stat", "stat"), c(4, 9, 1, 1, 9, 17, 20), c(3, 19, 2, 2, 6, 6, 6),
         hw = c(4, 9, 1, 1, 4, 6, 9), len = c(3, 19, 2, 2, 14, 15, 12), share = c(1, 0.3, 1, 1, 1, 1, 0.95)))
     ),
-    summary_wide = list(
+    statistics_wide = list(
       list(n = 60, caption = 37, spec = sp(c("text", "text", "name", "num", "num", "stat", "stat", "stat"), c(4, 9, 9, 1, 1, 9, 17, 20), c(3, 3, 19, 1, 1, 6, 6, 6),
         hw = c(4, 9, 9, 1, 1, 4, 6, 9), len = c(3, 6, 19, 1, 1, 14, 15, 12), share = c(1, 1, 0.3, 1, 1, 1, 1, 0.95)))
     )
@@ -1039,8 +1057,8 @@ test_that("listings and summaries of common shapes are decided before the last r
     data.frame(case = "turning", layout = c("auto", "column", "header"), step = c(2L, 2L, 1L), orientation = c("landscape", "landscape", "portrait"), forms = c("0,0,0", "0,0,0", "0,1,1")),
     data.frame(case = "three_topics", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = c("0,0", "0,0", "0,2")),
     data.frame(case = "long_headers", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = c("0,0", "0,0", "1,1")),
-    data.frame(case = "summary", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = "0"),
-    data.frame(case = "summary_wide", layout = c("auto", "column", "header"), step = 2L, orientation = "landscape", forms = "0")
+    data.frame(case = "statistics", layout = c("auto", "column", "header"), step = 1L, orientation = "portrait", forms = "0"),
+    data.frame(case = "statistics_wide", layout = c("auto", "column", "header"), step = 2L, orientation = "landscape", forms = "0")
   )
   for (case in names(cases)) {
     doc <- c(page_report, unlist(lapply(c("auto", "column", "header"), shape_case_wrapper, case = cases[[case]], label = case)))
@@ -1048,10 +1066,11 @@ test_that("listings and summaries of common shapes are decided before the last r
     got <- stats::aggregate(form ~ wrapper + step + orientation + overruns, res$decisions, paste, collapse = ",")
     got <- got[order(got$wrapper), ]
     want <- expected[expected$case == case, ]
-    expect_identical(got$step, want$step)
-    expect_identical(got$orientation, want$orientation)
-    expect_identical(got$form, want$forms)
-    expect_identical(got$overruns, rep("false", 3))
+    info <- sprintf("case %s, layouts auto, column, header", case)
+    expect_identical(got$step, want$step, info = info)
+    expect_identical(got$orientation, want$orientation, info = info)
+    expect_identical(got$form, want$forms, info = info)
+    expect_identical(got$overruns, rep("false", 3), info = info)
   }
 })
 
@@ -1063,8 +1082,8 @@ test_that("a short table of wrapping text stays on the portrait page", {
     hw = c(5, 7, 5, 5, 6, 10), len = c(11, 12, 13, 3, 22, 2), piece = c(NA, 6, NA, NA, 8, NA), raw = TRUE))
   res <- compile_typst_pages(c(
     page_report,
-    typst_page_wrapper(list(two$d), captions = "Study design", labels = "tbl-two"),
-    typst_page_wrapper(list(one$d), captions = "Study design", labels = "tbl-one")
+    typst_page_wrapper(list(two$d), captions = "Short table", labels = "tbl-two"),
+    typst_page_wrapper(list(one$d), captions = "Short table", labels = "tbl-one")
   ))
   expect_identical(
     res$decisions[c("step", "orientation", "form", "overruns", "one_page")],

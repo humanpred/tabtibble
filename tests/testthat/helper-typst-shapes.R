@@ -164,7 +164,7 @@ header_layout <- function(n_topics) {
   if (n_topics == 1) "header" else c(rep("header", n_topics - 1), "column")
 }
 
-# The shape of a parameter map: names, a unit and a description.
+# The shape of a name map: names, a unit and a description.
 map_spec <- function(w_unit) {
   shape_spec(c("name", "text", "text"), c(9, 4, 11), c(19, w_unit, 19), len = c(19, 22, 30), share = c(0.3, 0.46, 1))
 }
