@@ -1,3 +1,15 @@
+# tabtibble 0.0.2.9005
+
+* A table printed with the `"typst"` backend under Quarto keeps its caption
+  on the page of its first rows: a caption that would be left alone at the
+  foot of a page goes to the next page with the table, inside a page wrapper
+  (`"tabtibble_page"`) and outside one, on portrait and landscape pages. A
+  table longer than a page still breaks, its caption once, on its first
+  page. The rule is written with the rule that lets the table's figure
+  break, before each table (`emit_typst_figure_rules()`), and changes
+  nothing where no caption would be left alone: the page decisions and the
+  continuation marks are as before.
+
 # tabtibble 0.0.2.9004
 
 * A printed `tab_tibble` (through its `"tabtibble_page"` attribute) or

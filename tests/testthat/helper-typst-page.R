@@ -10,16 +10,19 @@
 #   wrapper (a footnote).
 # @param captioned Whether each table is in a figure with a caption; `FALSE`
 #   writes each table's slot alone in the wrapper's body.
+# @param rules The figure rules (tabtibble's, see `.typst_figure_rules()`).
+# @param captions The tables' captions.
 # @returns A character vector of Typst source lines.
 typst_page_document <- function(tables, topic_cols = NULL, page = "#set page(paper: \"us-letter\", margin: 1in)",
-                                asked = "auto", limit = NULL, between = character(0), size = "10pt", captioned = TRUE) {
+                                asked = "auto", limit = NULL, between = character(0), size = "10pt", captioned = TRUE,
+                                rules = .typst_figure_rules(), captions = sprintf("Table %d", seq_along(tables))) {
   c(
     page,
     sprintf("#set text(size: %s)", size),
-    "#show figure: set block(breakable: true)",
+    rules,
     "Text before the tables.",
     "",
-    typst_page_wrapper(tables, topic_cols, asked = asked, limit = limit, between = between, captioned = captioned),
+    typst_page_wrapper(tables, topic_cols, asked = asked, limit = limit, between = between, captioned = captioned, captions = captions),
     "Text after the tables."
   )
 }
@@ -28,7 +31,6 @@ typst_page_document <- function(tables, topic_cols = NULL, page = "#set page(pap
 # document can hold several, one after another.
 #
 # @inheritParams typst_page_document
-# @param captions The tables' captions.
 # @param labels The tables' labels, unique in the document.
 # @returns A character vector of Typst source lines.
 typst_page_wrapper <- function(tables, topic_cols = NULL, asked = "auto", limit = NULL, between = character(0), captioned = TRUE,
@@ -47,7 +49,7 @@ typst_page_wrapper <- function(tables, topic_cols = NULL, asked = "auto", limit 
 typst_page_slot_lines <- function(i, captions, between, captioned) {
   slot <- if (captioned) {
     c(
-      sprintf("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [%s], [", captions[[i]]),
+      sprintf("#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: figure.caption(position: top, [%s]), [", captions[[i]]),
       .typst_page_slot(i),
       "])"
     )

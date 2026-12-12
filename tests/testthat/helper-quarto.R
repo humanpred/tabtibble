@@ -159,3 +159,17 @@ compile_typst_table <- function(x, topic_cols = character(0), ...) {
   expect_silent_typst_compile(compiled)
   compiled$pages
 }
+
+# The numbers of the pages of a document that have `word` on them (see
+# `pages_with()`).
+#
+# @param pages `pdftools::pdf_data()` of the PDF.
+word_pages <- function(pages, word) {
+  # pages_with() looks for the `id` of a table's rows: here the one word.
+  which(pages_with(pages, list(id = word)))
+}
+
+# How many times a page of `pdftools::pdf_data()` has `word` on it.
+count_word <- function(page, word) {
+  sum(page$text == word)
+}
