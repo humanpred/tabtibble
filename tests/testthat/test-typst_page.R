@@ -81,14 +81,12 @@ test_that("a caller that does not print at the top level gets the tables without
 })
 
 test_that("only a document of Typst gets a page wrapper", {
-  old <- options(tabtibble.output_target = NULL)
-  on.exit(options(old))
-  wrapped <- function(target) {
-    options(tabtibble.output_target = target)
+  old <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old))
+  wrapped <- function(to) {
+    knitr::opts_knit$set(rmarkdown.pandoc.to = to)
     typst_page_wrapped(list(data.frame(a = 1)), "auto", "quarto", "typst", NULL, TRUE)
   }
-  expect_identical(
-    vapply(c("typst", "other", "html", "latex", "docx"), wrapped, logical(1)),
-    c(typst = TRUE, other = TRUE, html = FALSE, latex = FALSE, docx = FALSE)
-  )
+  targets <- c("typst", "html", "latex", "docx", "gfm", "commonmark", "odt", "pptx")
+  expect_identical(vapply(targets, wrapped, logical(1), USE.NAMES = FALSE), targets == "typst")
 })

@@ -11,19 +11,29 @@
 #   errors of the Typst compiler; a caption without text names nothing.
 as_topic_table <- function(x, topic_cols = character(0), caption = NULL) {
   caption <- as.character(caption)
+  if (!any(grepl("[^[:space:]]", caption[!is.na(caption)]))) {
+    caption <- NULL
+  }
+  # Topic columns are left-aligned, whatever the attribute says of them.
   align <- attr(x, "tabtibble_align", exact = TRUE)
-  topictable::topic_table(
-    x,
-    topic_cols = topic_cols,
-    caption = if (any(grepl("[^[:space:]]", caption[!is.na(caption)]))) caption,
-    # Topic columns are left-aligned, whatever the attribute says of them.
-    align = if (is.null(names(align))) align else align[!(names(align) %in% topic_cols)],
-    widths = attr(x, "tabtibble_widths", exact = TRUE),
-    header_cols = attr(x, "tabtibble_header_cols", exact = TRUE),
-    raw_cols = attr(x, "tabtibble_typst_raw", exact = TRUE),
-    topic_layout = attr(x, "tabtibble_topic_layout", exact = TRUE),
-    topic_labels = attr(x, "tabtibble_topic_labels", exact = TRUE),
-    topic_continued = attr(x, "tabtibble_topic_continued", exact = TRUE)
+  if (!is.null(names(align))) {
+    align <- align[!(names(align) %in% topic_cols)]
+  }
+  tryCatch(
+    topictable::topic_table(
+      x,
+      # `NULL` would be the groups of a grouped tibble.
+      topic_cols = if (is.null(topic_cols)) character(0) else topic_cols,
+      caption = caption,
+      align = align,
+      widths = attr(x, "tabtibble_widths", exact = TRUE),
+      header_cols = attr(x, "tabtibble_header_cols", exact = TRUE),
+      raw_cols = attr(x, "tabtibble_typst_raw", exact = TRUE),
+      topic_layout = attr(x, "tabtibble_topic_layout", exact = TRUE),
+      topic_labels = attr(x, "tabtibble_topic_labels", exact = TRUE),
+      topic_continued = attr(x, "tabtibble_topic_continued", exact = TRUE)
+    ),
+    topictable_error = function(e) if (is.null(caption)) stop(e) else stop_for_table(e, caption)
   )
 }
 

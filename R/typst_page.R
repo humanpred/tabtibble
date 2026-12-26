@@ -28,10 +28,10 @@ resolve_typst_page <- function(page = NULL) {
 # `tabtibble_message_typst_page_not_top_level`; tables that tabtibble does
 # not write itself (a `print_fun`, or an object of another package) get
 # none either, with a message of class `tabtibble_message_typst_page_unavailable`.
-# A target that is not detected counts as Typst.
+# Without Pandoc, as where source is printed at the console, that is Typst.
 typst_page_wrapped <- function(x, page, mode, backend, print_fun, top_level) {
   if (identical(page, "none") || !identical(mode, "quarto") || !identical(backend, "typst") || length(x) == 0 ||
-    !(detect_output_target() %in% c("typst", "other"))) {
+    !(is.null(knitr::pandoc_to()) || identical(detect_output_target(), "typst"))) {
     return(FALSE)
   }
   if (!top_level) {

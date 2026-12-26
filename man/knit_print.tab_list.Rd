@@ -110,9 +110,10 @@ see the literal \code{cat()} side effect rather than a returned value.
 
 The \code{"typst"} backend writes tables with \code{\link[topictable:topic_table]{topictable::topic_table()}}, under
 Quarto. The help of that function says how the tables are laid out and what
-its arguments take. In a document rendered to PDF by LaTeX, or to HTML, the
-tables are written in the language of that document. topictable has no
-output for other formats, such as Word, and stops there with an error.
+its arguments take. In a document rendered to PDF by LaTeX, to HTML or to
+Markdown, the tables are written as LaTeX or HTML. topictable has no output
+for other formats, such as Word, and stops there with an error, which names
+the arguments below rather than the attributes, as its other errors do.
 
 These attributes of a table give the arguments:\tabular{ll}{
    Attribute of the table \tab Argument of \code{topictable::topic_table()} \cr

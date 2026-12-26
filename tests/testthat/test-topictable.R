@@ -46,7 +46,19 @@ test_that("an alignment for a topic column is not used, and one for an unknown c
     topictable_lines(d, topic_cols = "Subject", align = c(v = "center"))
   )
   attr(d, "tabtibble_align") <- c(w = "center")
-  expect_error(backend_lines(d, topic_cols = "Subject"), class = "topictable_error_align")
+  expect_error(backend_lines(d, topic_cols = "Subject"), regexp = "^`align`", class = "topictable_error_align")
+  # The error says which table it is about.
+  expect_error(
+    backend_lines(d, topic_cols = "Subject", caption = "Listing"),
+    regexp = '^Table "Listing": `align`', class = "topictable_error_align"
+  )
+})
+
+test_that("a grouped tibble has the topic columns it is given, not its groups", {
+  d <- dplyr::group_by(data.frame(Subject = c("S1", "S2"), v = 1:2), Subject)
+  plain <- topictable_lines(data.frame(Subject = c("S1", "S2"), v = 1:2))
+  expect_identical(backend_lines(d, topic_cols = NULL), plain)
+  expect_identical(backend_lines(d), plain)
 })
 
 test_that("the caption names the table, and one without text names nothing", {
@@ -85,6 +97,13 @@ test_that("what a table needs from its document is given to knitr", {
     "the table"
   )
   expect_identical(unlist(knitr::knit_meta(clean = FALSE)), "a LaTeX package")
+  # knitr's cache keeps only what comes with the value of knit_print(): what
+  # this call added, and not what was there before.
+  tables <- structure(list(structure(list(), class = "tabtibble_test_table")), class = "tab_list")
+  printed <- with_tabtibble_auto_asis(TRUE, knit_print(tables, caption = "x"))
+  expect_identical(attr(printed, "knit_meta"), list("a LaTeX package"))
+  plain <- with_tabtibble_auto_asis(TRUE, knit_print(new_tab_list(list(data.frame(a = 1))), caption = "x"))
+  expect_identical(attr(plain, "knit_meta"), list())
 })
 
 test_that("render_backend_table falls back to markdown for the typst backend outside Quarto", {

@@ -8,12 +8,16 @@
     error.
   * `"tabtibble_align"` that names a column the table has not is an error, and it
     no longer has to name every column.
+  * The attributes that name columns or give text are character vectors, not
+    factors.
+* The `"typst"` backend refuses a table without columns, one with two columns of
+  the same name, and one with a column that holds several (a matrix).
 * Tables of the `"typst"` backend have the look of topictable: a topic value is
   one cell that spans the rows of its group, a group that fits on a page is kept
-  on one page, and a rule is above the column header. The `topictable.options` option changes
-  these and the rules, fonts and fills of the tables.
+  on one page, and a rule is above the column header. The `topictable.options`
+  option changes these and the rules, fonts and fills of the tables.
 * Under Quarto, the `"typst"` backend also writes its tables in documents
-  rendered to HTML, and to PDF by LaTeX. They were missing there without
+  rendered to HTML, to Markdown, and to PDF by LaTeX. They were missing there without
   notice. In other formats, such as Word, it is now an error.
 * The rows of a table with `topic_cols` no longer have to be sorted by them. The
   rows of each group have to be together.

@@ -23,8 +23,9 @@ validate_topic_cols <- function(tables, topic_cols) {
   lapply(seq_len(n), function(idx) validate_table_topic_cols(tables[[idx]], topic_cols[[idx]], idx))
 }
 
-# The topic columns of the `idx`-th table. topictable's error for columns it
-# does not take is kept, with its class, and says which table it is about.
+# The topic columns of the `idx`-th table. topictable checks them, on their
+# own: what it takes for the other columns, and the options of the session,
+# matter only to the "typst" backend, when the table is printed.
 validate_table_topic_cols <- function(table, topic_cols, idx) {
   if (length(topic_cols) == 0) {
     return(character(0))
@@ -35,12 +36,32 @@ validate_table_topic_cols <- function(table, topic_cols, idx) {
       call. = FALSE
     )
   }
+  if (!is.character(topic_cols)) {
+    stop(sprintf("`topic_cols[[%d]]` must be a character vector (or NULL).", idx), call. = FALSE)
+  }
+  missing_cols <- setdiff(topic_cols, names(table))
+  if (length(missing_cols) > 0) {
+    stop(
+      sprintf(
+        "`topic_cols[[%d]]` names columns not present in the table: %s",
+        idx, paste(sQuote(missing_cols), collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
   tryCatch(
-    topictable::topic_table(table, topic_cols = topic_cols),
-    topictable_error = function(e) {
-      e$message <- sprintf("Table %d: %s", idx, conditionMessage(e))
-      stop(e)
-    }
+    topictable::topic_table(
+      table[names(table) %in% topic_cols],
+      topic_cols = topic_cols, options = topictable::topictable_options()
+    ),
+    topictable_error = function(e) stop_for_table(e, idx)
   )
   topic_cols
+}
+
+# Signal a topictable error again, with its class, and with the table it is
+# about: its number, or its caption.
+stop_for_table <- function(e, table) {
+  e$message <- sprintf("Table %s: %s", if (is.numeric(table)) table else dQuote(table, FALSE), conditionMessage(e))
+  stop(e)
 }

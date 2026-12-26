@@ -17,7 +17,7 @@ test_that("validate_topic_cols errors on length mismatch", {
 
 test_that("validate_topic_cols errors on a non-character element", {
   tables <- list(data.frame(a = 1))
-  expect_error(validate_topic_cols(tables, list(1)), regexp = "Table 1: `topic_cols` must be a character vector", class = "topictable_error_topic_cols")
+  expect_error(validate_topic_cols(tables, list(1)), regexp = "`topic_cols[[1]]` must be a character vector", fixed = TRUE)
 })
 
 test_that("validate_topic_cols errors when a table is not a data.frame", {
@@ -27,7 +27,7 @@ test_that("validate_topic_cols errors when a table is not a data.frame", {
 
 test_that("validate_topic_cols errors when a named column is missing", {
   tables <- list(data.frame(a = 1))
-  expect_error(validate_topic_cols(tables, list("b")), regexp = "Table 1: `topic_cols` names column\\(s\\) not present in `x`: .b.", class = "topictable_error_topic_cols")
+  expect_error(validate_topic_cols(tables, list("b")), regexp = "`topic_cols\\[\\[1\\]\\]` names columns not present in the table: .b.")
 })
 
 test_that("validate_topic_cols errors when the rows of a group are not together, and names the table", {
@@ -75,5 +75,18 @@ test_that("new_tab_tibble surfaces the error for a group in separate runs", {
   expect_error(
     new_tab_tibble(tibble::tibble(table = list(d), caption = "x", topic_cols = list("subject"))),
     class = "topictable_error_topic_cols_split"
+  )
+})
+
+test_that("validate_topic_cols checks the topic columns only, whatever else the table and the session have", {
+  d <- data.frame(subject = c("S1", "S2"))
+  d$several <- matrix(1:4, 2)
+  old <- options(topictable.options = list(nonsense = 1))
+  on.exit(options(old))
+  expect_identical(validate_topic_cols(list(d), list("subject")), list("subject"))
+  expect_error(
+    validate_topic_cols(list(d), list(c("subject", "subject"))),
+    regexp = "^Table 1: `topic_cols` names column\\(s\\) more than once",
+    class = "topictable_error_topic_cols"
   )
 })

@@ -302,5 +302,5 @@ Rules, fonts, fills and other styling are options of topictable, for all the
 tables of a session:
 
 ```{r topictable-options-example}
-options(topictable.options = topictable::topictable_options(topic_rule = "0.5pt"))
+options(topictable.options = topictable::topictable_options(topic_rule = TRUE))
 ```

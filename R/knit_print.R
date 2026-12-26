@@ -61,9 +61,10 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #'
 #' The `"typst"` backend writes tables with [topictable::topic_table()], under
 #' Quarto. The help of that function says how the tables are laid out and what
-#' its arguments take. In a document rendered to PDF by LaTeX, or to HTML, the
-#' tables are written in the language of that document. topictable has no
-#' output for other formats, such as Word, and stops there with an error.
+#' its arguments take. In a document rendered to PDF by LaTeX, to HTML or to
+#' Markdown, the tables are written as LaTeX or HTML. topictable has no output
+#' for other formats, such as Word, and stops there with an error, which names
+#' the arguments below rather than the attributes, as its other errors do.
 #'
 #' These attributes of a table give the arguments:
 #'
@@ -225,8 +226,12 @@ knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL
   }
 
   if (isTRUE(getOption("tabtibble.knitr.auto.asis", TRUE))) {
+    n_meta <- length(knitr::knit_meta(clean = FALSE))
     text <- paste(utils::capture.output(render()), collapse = "\n")
-    return(knitr::asis_output(text))
+    # What the tables need from the document (see `emit_knit_print()`) is also
+    # given with the text, as knitr's cache keeps only that.
+    meta <- knitr::knit_meta(clean = FALSE)
+    return(knitr::asis_output(text, meta = as.list(meta[seq_along(meta) > n_meta])))
   }
 
   if (!identical(knitr::opts_current$get("results"), "asis")) {
