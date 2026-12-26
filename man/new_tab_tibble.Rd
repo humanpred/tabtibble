@@ -18,11 +18,11 @@ column, one character vector per table, naming columns -- in
 outer-to-inner order -- whose values the \code{"typst"} backend prints once
 for each group of rows, and again on each page the group continues
 onto, instead of repeating them on every row; see
-\code{render_typst_table()}). When \code{label} is absent or \code{NA}/empty for a
+\code{knit_print.tab_list()}). When \code{label} is absent or \code{NA}/empty for a
 row, a stable label is derived from that row's caption, so re-rendering
 the same caption always yields the same label. Each \code{topic_cols[[i]]}
-must name columns present in \code{table[[i]]}, and \code{table[[i]]} must
-already be sorted by them.}
+must name columns present in \code{table[[i]]}, and the rows of each group
+must already be together in \code{table[[i]]}.}
 }
 \value{
 An object with the desired class

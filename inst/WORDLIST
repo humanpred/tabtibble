@@ -15,8 +15,8 @@ knitr
 LaTeX's
 natively
 overridable
-pandoc
 Pandoc
+pandoc
 Rmd
 slugified
 slugify
@@ -24,9 +24,10 @@ tablist
 tibble
 tinytable
 TopicLongTable
+topictable
 tt
-typst
 Typst
+typst
 Typst's
 UA
 uncaptioned

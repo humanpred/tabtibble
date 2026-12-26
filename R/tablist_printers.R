@@ -29,7 +29,7 @@ print_tabtibble <- function(x, ...) {
 #'   `render_backend_table()`); `knit_print.tab_list()` always supplies it.
 #' @param topic_cols Character vector of column names whose values group
 #'   the rows and repeat on each page; only used by the `"typst"` backend
-#'   under Quarto (see `render_typst_table()`).
+#'   under Quarto (see `knit_print.tab_list()`).
 #' @param ... Passed to the backend's table constructor
 #'   (`knitr::kable()` / `tinytable::tt()` / `gt::gt()` /
 #'   `flextable::flextable()`), or to `x`'s own `knit_print()` method.
@@ -40,7 +40,7 @@ print_tabtibble.default <- function(x, caption = NULL, ..., topic_cols = charact
     render_backend_table(x, topic_cols = topic_cols, caption = caption, ...)
   } else {
     if (!is.null(caption) && identical(detect_render_mode(), "rmarkdown")) {
-      cat("**", escape_typst(as.character(caption)), "**\n\n", sep = "")
+      cat("**", topictable::typst_escape(as.character(caption)), "**\n\n", sep = "")
     }
     emit_knit_print(x, ...)
   }

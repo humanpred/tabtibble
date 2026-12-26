@@ -14,7 +14,8 @@ as all-empty).}
 }
 \value{
 A list the same length as \code{tables}, each element a (possibly
-empty) character vector, validated against its table.
+empty) character vector that \code{\link[topictable:topic_table]{topictable::topic_table()}} takes for its
+table.
 }
 \description{
 Validate and normalize a \code{topic_cols} list column against its tables

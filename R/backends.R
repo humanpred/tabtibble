@@ -53,9 +53,13 @@ require_backend_package <- function(pkg, backend) {
 # is no `print.knit_asis` method, so the correct way to insert it into our
 # own asis stream is to strip the class and `cat()` it (verified against a
 # real Quarto -> Typst render; `print()`-ing the classed object instead just
-# prints its literal string representation).
+# prints its literal string representation). What the output needs from the
+# document, such as LaTeX packages, is an attribute of it, and is given to
+# knitr apart.
 emit_knit_print <- function(x, ...) {
-  cat(unclass(knitr::knit_print(x, ...)), sep = "\n")
+  output <- knitr::knit_print(x, ...)
+  knitr::knit_meta_add(attr(output, "knit_meta", exact = TRUE))
+  cat(unclass(output), sep = "\n")
   invisible(NULL)
 }
 
@@ -63,7 +67,7 @@ emit_knit_print <- function(x, ...) {
 #'
 #' @param x A data.frame.
 #' @param topic_cols Character vector of column names whose values group the
-#'   rows and repeat on each page (see `render_typst_table()`); only used by
+#'   rows and repeat on each page (see `knit_print.tab_list()`); only used by
 #'   the `"typst"` backend under Quarto. The other backends -- and `"typst"`
 #'   itself outside Quarto, see below -- ignore it gracefully: the named
 #'   columns stay as ordinary columns, so their values repeat on every row,
@@ -84,11 +88,9 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
   table_caption <- caption
   caption <- if (use_caption) as.character(caption) else NULL
 
-  # The "typst" backend's raw `{=typst}` blocks, and the crossref/List-of-
-  # Tables machinery they rely on, are Quarto-specific; outside Quarto fall
-  # back to the markdown backend so the table still renders (with its
-  # caption, via the branch below) instead of dumping raw Typst source into
-  # an R Markdown document.
+  # The "typst" backend writes a table without its caption, which Quarto's
+  # crossref Div supplies; outside Quarto fall back to the markdown backend,
+  # which writes the caption itself.
   if (identical(backend, "typst") && !identical(mode, "quarto")) {
     backend <- "markdown"
   }
@@ -101,11 +103,11 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
       # Markdown, kable's own target-appropriate format (LaTeX/HTML/...)
       # instead, so the caption is a real table caption, not markdown text.
       format <- if (identical(mode, "quarto")) "pipe" else NULL
-      cat(knitr::kable(escape_typst_df(x), format = format, caption = caption, ...), sep = "\n")
+      cat(knitr::kable(topictable::typst_escape_df(x), format = format, caption = caption, ...), sep = "\n")
     },
     tinytable = {
       require_backend_package("tinytable", backend)
-      emit_knit_print(tinytable::tt(escape_typst_df(x), caption = caption, ...))
+      emit_knit_print(tinytable::tt(topictable::typst_escape_df(x), caption = caption, ...))
     },
     gt = {
       require_backend_package("gt", backend)
@@ -124,7 +126,7 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
       emit_knit_print(ft_obj)
     },
     typst = {
-      render_typst_table(x, topic_cols = topic_cols, caption = table_caption)
+      emit_knit_print(as_topic_table(x, topic_cols = topic_cols, caption = table_caption))
     },
     stop(
       sprintf(

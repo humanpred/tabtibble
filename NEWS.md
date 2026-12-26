@@ -1,3 +1,29 @@
+# tabtibble 0.0.2.9006
+
+* The `"typst"` backend writes its tables with the new package topictable,
+  which has the table writer, the page orientation and the escaping of Typst
+  text that were in tabtibble. The `"tabtibble_*"` attributes of a table are as
+  before, except for these:
+  * `"tabtibble_topic_continued"` of `NA` gives no continuation mark. `""` is an
+    error.
+  * `"tabtibble_align"` that names a column the table has not is an error, and it
+    no longer has to name every column.
+* Tables of the `"typst"` backend have the look of topictable: a topic value is
+  one cell that spans the rows of its group, a group that fits on a page is kept
+  on one page, and a rule is above the column header. The `topictable.options` option changes
+  these and the rules, fonts and fills of the tables.
+* Under Quarto, the `"typst"` backend also writes its tables in documents
+  rendered to HTML, and to PDF by LaTeX. They were missing there without
+  notice. In other formats, such as Word, it is now an error.
+* The rows of a table with `topic_cols` no longer have to be sorted by them. The
+  rows of each group have to be together.
+* What a printed `gt`, `tinytable`, `flextable` or topictable table needs from its
+  document, such as LaTeX packages, is now given to knitr.
+* `^` in the text of a caption or cell shows as it is, rather than as the start of
+  a superscript, and a caption can start with `:`.
+* In Typst, the metadata that say what a table or a page wrapper decided are named
+  `<topictable-topic-form>` and `<topictable-page>`.
+
 # tabtibble 0.0.2.9005
 
 * A table printed with the `"typst"` backend under Quarto keeps its caption

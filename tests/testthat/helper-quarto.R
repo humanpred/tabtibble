@@ -91,85 +91,62 @@ render_typst_pdf <- function(body_lines) {
   paste(render_typst_pdf_pages(body_lines), collapse = "\n")
 }
 
-# The tests below compile a table's Typst source directly, without Quarto's
-# document around it and without an R process of Quarto's: they test the
-# code under test (also when it is only `load_all()`-ed) and take a fraction
-# of a second each.
-
-skip_typst_compile_tests <- function() {
-  skip_if_not_installed("quarto")
-  skip_if_not_installed("pdftools")
-  skip_if_not(isTRUE(quarto::quarto_available()), "Quarto is not available")
+# Render a Quarto document in `format` and return the path of the output.
+render_quarto_file <- function(lines, format) {
+  dir <- tempfile("tabtibble-quarto-")
+  dir.create(dir)
+  qmd <- file.path(dir, "fixture.qmd")
+  out <- file.path(dir, paste0("fixture.", format))
+  writeLines(lines, qmd)
+  quarto::quarto_render(qmd, output_format = format, quiet = TRUE, as_job = FALSE)
+  expect_true(file.exists(out))
+  out
 }
 
-# A table's Typst source lines, without the fence of the raw block they are
-# written in.
-typst_table_source <- function(x, topic_cols = character(0), caption = NULL) {
-  src <- utils::capture.output(render_typst_table(x, topic_cols = topic_cols, caption = caption))
-  src[!grepl("^```", src)]
-}
-
-# A table's Typst source as a document: the page setup, then the table in a
-# breakable figure, as Quarto wraps it.
-#
-# @param x,topic_cols As for `render_typst_table()`.
-# @param page Typst source lines written before the table (the page setup).
-# @param caption The table's caption, which names it in a compile error (the
-#   figure here has none).
-# @param size The size of the document's text.
-# @returns A character vector of Typst source lines.
-typst_table_document <- function(x, topic_cols = character(0), page = "#set page(width: 14cm, height: 8cm, margin: 0.8cm)",
-                                 caption = NULL, size = "9pt") {
+# A document with one table of the "typst" backend that has a topic column
+# and a page setting, and a reference to it.
+quarto_topic_report <- function(format) {
   c(
-    page,
-    sprintf("#set text(size: %s)", size),
-    "#show figure: set block(breakable: true)",
-    "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", [",
-    typst_table_source(x, topic_cols, caption),
-    "])"
+    "---",
+    "title: Fixture",
+    sprintf("format: %s", format),
+    "---",
+    "",
+    "```{r echo=FALSE}",
+    "library(tabtibble)",
+    "options(tabtibble.backend = 'typst')",
+    "d_tab <- new_tab_tibble(tibble::tibble(",
+    "  table = list(data.frame(Subject = rep(c('S001', 'S002'), each = 2), value = 1:4)),",
+    "  caption = 'Topics by document',",
+    "  label = 'bydoc',",
+    "  topic_cols = list('Subject')",
+    "))",
+    "attr(d_tab, 'tabtibble_page') <- 'auto'",
+    "knit_print(d_tab)",
+    "```",
+    "",
+    "See @tbl-bydoc."
   )
 }
 
-# Compile Typst source lines.
+# The page that lists what each wrapper of a document decided (see
+# `topictable::topic_table_page_open()`), one word per fact.
+typst_pages_page <- c(
+  "#set page(width: auto, height: auto, margin: 1cm, columns: 1, flipped: false)",
+  "#context for (index, record) in query(<topictable-page>).enumerate(start: 1) {",
+  "  for (k, t) in record.value.tables.enumerate(start: 1) {",
+  "    [#(\"W\" + str(index) + \"-\" + str(k) + \"=\" + record.value.asked + \"/\" + str(record.value.step) + \"/\"",
+  "      + record.value.orientation + \"/\" + str(t.form) + \"/\" + repr(t.overruns) + \"/\" + repr(record.value.one-page))]",
+  "    linebreak()",
+  "  }",
+  "}"
+)
+
+# Whether each page that has any of `ids` among its words is landscape.
 #
-# @returns A list of `status` and `output` (see `run_typst_compile()`), and
-#   `pages`: `pdftools::pdf_data()` of the PDF, one data.frame of words per
-#   page, or `NULL` when the compile failed; and `landscape`, whether each
-#   page is wider than it is tall.
-compile_typst <- function(lines) {
-  dir <- tempfile("tabtibble-typst-")
-  dir.create(dir)
-  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
-  typ <- file.path(dir, "fixture.typ")
-  pdf <- file.path(dir, "fixture.pdf")
-  writeLines(enc2utf8(lines), typ, useBytes = TRUE)
-  compiled <- run_typst_compile(typ, pdf)
-  if (compiled$status == 0L && file.exists(pdf)) {
-    compiled$pages <- pdftools::pdf_data(pdf)
-    sizes <- pdftools::pdf_pagesize(pdf)
-    compiled$landscape <- sizes$width > sizes$height
-  }
-  compiled
-}
-
-# Compile a table and return its pages; a compiler warning or error fails
-# the test.
-compile_typst_table <- function(x, topic_cols = character(0), ...) {
-  compiled <- compile_typst(typst_table_document(x, topic_cols, ...))
-  expect_silent_typst_compile(compiled)
-  compiled$pages
-}
-
-# The numbers of the pages of a document that have `word` on them (see
-# `pages_with()`).
-#
-# @param pages `pdftools::pdf_data()` of the PDF.
-word_pages <- function(pages, word) {
-  # pages_with() looks for the `id` of a table's rows: here the one word.
-  which(pages_with(pages, list(id = word)))
-}
-
-# How many times a page of `pdftools::pdf_data()` has `word` on it.
-count_word <- function(page, word) {
-  sum(page$text == word)
+# @param compiled A list of `pages` (`pdftools::pdf_data()`) and `landscape`
+#   (whether each page is wider than it is tall).
+table_landscape <- function(compiled, ids) {
+  on <- vapply(compiled$pages, function(page) any(page$text %in% ids), logical(1))
+  compiled$landscape[on]
 }
