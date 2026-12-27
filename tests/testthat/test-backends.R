@@ -109,3 +109,33 @@ test_that("a pre-built gt/tinytable/flextable table is printed via its own knit_
     expect_no_match(out, "|--", fixed = TRUE)
   })
 })
+
+test_that("a tabtibble.backend that is not the name of a backend is an error", {
+  d <- new_tab_tibble(tibble::tibble(table = list(data.frame(a = 1)), caption = "One"))
+  for (backend in list(99, 2, NA_character_, c("gt", "typst"), character(0), "nonsense")) {
+    with_tabtibble_backend(backend, {
+      expect_error(render_backend_table(data.frame(a = 1)), regexp = "^Unknown `tabtibble.backend`")
+      expect_error(knit_print(d), regexp = "^Unknown `tabtibble.backend`")
+    })
+  }
+})
+
+# What the "tinytable" backend writes for `d` in a document of format `to`.
+tinytable_text <- function(d, to) {
+  knitr::opts_knit$set(rmarkdown.pandoc.to = to)
+  with_tabtibble_backend("tinytable", paste(capture.output(render_backend_table(d)), collapse = "\n"))
+}
+
+test_that("the tinytable backend escapes text for the format it writes", {
+  skip_if_not_installed("tinytable")
+  old <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old))
+  d <- data.frame(a_b = c("x_y", "p*q", "<b>&"))
+  html <- tinytable_text(d, "html")
+  for (cell in c(">a_b<", ">x_y<", ">p*q<", ">&lt;b&gt;&amp;<")) expect_match(html, cell, fixed = TRUE)
+  latex <- tinytable_text(d, "latex")
+  for (cell in c("a\\_b", "x\\_y", "p*q", "<b>\\&")) expect_match(latex, cell, fixed = TRUE)
+  expect_no_match(latex, "\\*", fixed = TRUE)
+  typst <- tinytable_text(d, "typst")
+  for (cell in c("x\\_y", "p\\*q")) expect_match(typst, cell, fixed = TRUE)
+})

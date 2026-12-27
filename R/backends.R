@@ -41,6 +41,22 @@ tabtibble_missing_package_error <- function(pkg, backend) {
   )
 }
 
+# The backend that the `tabtibble.backend` option selects.
+tabtibble_backend <- function() {
+  backends <- c("markdown", "tinytable", "gt", "flextable", "typst")
+  backend <- getOption("tabtibble.backend", "markdown")
+  if (!is.character(backend) || length(backend) != 1L || !(backend %in% backends)) {
+    stop(
+      sprintf(
+        "Unknown `tabtibble.backend` %s; must be one of %s.",
+        paste(deparse(backend), collapse = " "), paste0("\"", backends, "\"", collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  backend
+}
+
 require_backend_package <- function(pkg, backend) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
     tabtibble_missing_package_error(pkg, backend)
@@ -82,7 +98,7 @@ emit_knit_print <- function(x, ...) {
 #'   rendered table with `cat()`.
 #' @keywords internal
 render_backend_table <- function(x, topic_cols = character(0), caption = NULL, ...) {
-  backend <- getOption("tabtibble.backend", "markdown")
+  backend <- tabtibble_backend()
   mode <- detect_render_mode()
   use_caption <- identical(mode, "rmarkdown") && !is.null(caption)
   table_caption <- caption
@@ -107,7 +123,14 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
     },
     tinytable = {
       require_backend_package("tinytable", backend)
-      emit_knit_print(tinytable::tt(topictable::typst_escape_df(x), caption = caption, ...))
+      # In LaTeX and HTML, tinytable writes the table in that language, and in
+      # the other formats as markup where the escapes of Typst text hold.
+      if (detect_output_target() %in% c("latex", "html")) {
+        tt_obj <- tinytable::format_tt(tinytable::tt(x, caption = caption, ...), escape = TRUE)
+      } else {
+        tt_obj <- tinytable::tt(topictable::typst_escape_df(x), caption = caption, ...)
+      }
+      emit_knit_print(tt_obj)
     },
     gt = {
       require_backend_package("gt", backend)
@@ -127,14 +150,7 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
     },
     typst = {
       emit_knit_print(as_topic_table(x, topic_cols = topic_cols, caption = table_caption))
-    },
-    stop(
-      sprintf(
-        "Unknown `tabtibble.backend` %s; must be one of \"markdown\", \"tinytable\", \"gt\", \"flextable\", \"typst\".",
-        sQuote(backend, q = FALSE)
-      ),
-      call. = FALSE
-    )
+    }
   )
   invisible(NULL)
 }

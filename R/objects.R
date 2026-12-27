@@ -22,6 +22,7 @@ new_tab_tibble <- function(x) {
     x$table <- new_tab_list(x$table)
   }
   x$caption <- as.character(x$caption)
+  validate_caption(x$caption)
   if (!("label" %in% names(x))) {
     x$label <- rep(NA_character_, nrow(x))
   }

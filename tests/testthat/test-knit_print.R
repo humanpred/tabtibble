@@ -28,12 +28,35 @@ test_that("tab_suffix = NULL writes nothing after the tables, as an empty suffix
     none <- unclass(knit_print(d_tab, tab_suffix = NULL))
     empty <- unclass(knit_print(d_tab, tab_suffix = ""))
     spaced <- unclass(knit_print(d_tab))
-    marked <- unclass(knit_print(d_tab, tab_suffix = "\nSUFFIX\n"))
+    marked <- unclass(knit_print(d_tab, tab_suffix = "\n\nSUFFIX\n\n"))
+    unmarked <- unclass(knit_print(d_tab, tab_suffix = "\n\n\n\n"))
   })
   expect_identical(none, empty)
-  # The default suffix, a blank line, is written after each table: a
-  # marked suffix of the same shape differs from it only by the mark.
+  # The suffix is written after each table: one with a mark differs from one
+  # of the same shape without it only by the mark.
   expect_false(identical(none, spaced))
   expect_identical(lengths(regmatches(marked, gregexpr("SUFFIX", marked, fixed = TRUE))), 2L)
-  expect_identical(gsub("SUFFIX", "", marked, fixed = TRUE), spaced)
+  expect_identical(gsub("SUFFIX", "", marked, fixed = TRUE), unmarked)
+})
+
+test_that("the text of tab_prefix and tab_suffix has a blank line on both sides", {
+  expect_identical(capture.output(cat_apart("Note.")), c("", "", "Note.", ""))
+  for (text in c("Note.", "\nNote.\n", "\n\nNote.\n\n", "\n\nNote.", "Note.\n\n")) {
+    expect_identical(capture.output(cat_apart(text)), capture.output(cat("\n\nNote.\n\n")))
+  }
+  expect_identical(capture.output(cat_apart("")), character(0))
+  expect_identical(capture.output(cat_apart("\n")), "")
+
+  d <- new_tab_tibble(tibble::tibble(table = list(data.frame(a = 1), data.frame(a = 2)), caption = c("One", "Two")))
+  for (mode in c("quarto", "rmarkdown")) {
+    out <- with_tabtibble_render_mode(mode, with_tabtibble_auto_asis(TRUE, {
+      strsplit(unclass(knit_print(d, tab_prefix = "Before.", tab_suffix = "After.")), "\n", fixed = TRUE)[[1]]
+    }))
+    for (text in c("Before.", "After.")) {
+      at <- which(out == text)
+      expect_length(at, 2)
+      expect_identical(out[at - 1], c("", ""))
+      expect_true(all(is.na(out[at + 1]) | out[at + 1] == ""))
+    }
+  }
 })

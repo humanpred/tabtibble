@@ -46,3 +46,23 @@ test_that("derive_label truncates a slug longer than 40 characters, with no trai
   expect_false(endsWith(slug, "-"))
   expect_no_error(validate_label(label))
 })
+
+test_that("derive_label gives a valid label for a caption that starts with 'Tbl'", {
+  for (caption in c("TBL: Summary", "Tbl 1 results", "tbl", "Tbl-tbl x", "tbl-")) {
+    expect_no_error(validate_label(derive_label(caption)))
+  }
+  expect_match(derive_label("TBL: Summary"), "^summary-[0-9a-f]{6}$")
+  expect_match(derive_label("tblx"), "^tblx-[0-9a-f]{6}$")
+  x <- new_tab_tibble(tibble::tibble(table = list(data.frame(a = 1)), caption = "TBL: Summary"))
+  expect_identical(new_tab_tibble(x)$label, x$label)
+})
+
+test_that("a missing caption is an error that names the table", {
+  d <- tibble::tibble(table = list(data.frame(a = 1), data.frame(a = 2)), caption = c("One", NA))
+  expect_error(new_tab_tibble(d), regexp = "`caption` must not be missing (NA), as for table 2;", fixed = TRUE)
+  d$label <- c("one", "two")
+  expect_error(new_tab_tibble(d), regexp = "as for table 2;", fixed = TRUE)
+  expect_error(knit_print(new_tab_list(d$table), caption = c(NA, NA)), regexp = "as for table 1, 2;", fixed = TRUE)
+  d$caption[2] <- ""
+  expect_identical(new_tab_tibble(d)$caption, c("One", ""))
+})
