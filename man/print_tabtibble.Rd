@@ -24,7 +24,7 @@ figure. Under R Markdown, applied as the table's own caption (see
 
 \item{topic_cols}{Character vector of column names whose values group
 the rows and repeat on each page; only used by the \code{"typst"} backend
-under Quarto (see \code{render_typst_table()}).}
+under Quarto (see \code{knit_print.tab_list()}).}
 }
 \value{
 \code{x}, invisibly

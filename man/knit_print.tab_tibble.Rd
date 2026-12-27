@@ -4,12 +4,22 @@
 \alias{knit_print.tab_tibble}
 \title{Print a tab_tibble}
 \usage{
-\method{knit_print}{tab_tibble}(x, ...)
+\method{knit_print}{tab_tibble}(
+  x,
+  ...,
+  typst_page = attr(x, "tabtibble_page", exact = TRUE),
+  typst_page_limit = attr(x, "tabtibble_page_limit", exact = TRUE)
+)
 }
 \arguments{
 \item{x}{The \code{tab_tibble} object to print}
 
 \item{...}{Passed to subsequent methods}
+
+\item{typst_page, typst_page_limit}{How the tables choose their page
+orientation, and the wrap limit of that choice: by default the
+\code{"tabtibble_page"} and \code{"tabtibble_page_limit"} attributes of \code{x}. See
+\code{knit_print.tab_list()}.}
 }
 \value{
 The result of \code{knit_print(x$table, ...)}: by default (see

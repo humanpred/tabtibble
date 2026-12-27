@@ -12,7 +12,10 @@
   topic_cols = NULL,
   print_fun = NULL,
   tab_prefix = NULL,
-  tab_suffix = "\\n\\n"
+  tab_suffix = "\\n\\n",
+  typst_page = NULL,
+  typst_page_limit = NULL,
+  typst_top_level = TRUE
 )
 }
 \arguments{
@@ -28,18 +31,39 @@ derives a label from each caption via \code{derive_label()}.}
 
 \item{topic_cols}{A list the same length as \code{x}, each element a character
 vector of column names whose values group the rows and repeat on each
-page (used only by the \code{"typst"} backend; see \code{render_typst_table()}); \code{NULL}
+page (used only by the \code{"typst"} backend; see the section on its tables); \code{NULL}
 (the default) is treated as an empty vector for every table. Before a
-table using the \code{"typst"} backend, a Typst rule allowing its figure to
-break across pages is emitted ahead of the table's own crossref div --
-see \code{emit_typst_breakable_figure_rule()}.}
+table using the \code{"typst"} backend, Typst rules are emitted ahead of the
+table's own crossref div that let its figure break across pages and keep
+its caption on the page of its first rows, never alone at the foot of a
+page -- see \code{\link[topictable:typst_figure_rules]{topictable::typst_figure_rules()}}.}
 
 \item{print_fun}{Override the default printing using \code{print_tabtibble}. If
 provided it is a function taking arguments of \code{x} (one data.frame to
 print), \code{caption} (the caption for that data.frame), and \code{...}.}
 
 \item{tab_prefix, tab_suffix}{Any text to add before/after each figure (\code{NULL}
-to omit)}
+to omit). \code{tab_suffix} can also be one string for each table, such as
+each table's footnotes; with \code{typst_page} it is inside the wrapper, on
+the pages of the tables.}
+
+\item{typst_page}{How the tables choose the orientation of their pages,
+once for all of them: \code{"none"} (the default, \code{NULL} too), \code{"auto"},
+\code{"portrait"} or \code{"landscape"}. Used only under Quarto with the \code{"typst"}
+backend; with any other backend it does nothing. Other than \code{"none"},
+the tables must be printed at the top level of the document, not inside
+any container, or a table that turns the page stops the document (see
+the section on page orientation, and \code{typst_top_level}).}
+
+\item{typst_page_limit}{The wrap limit of \code{"auto"}: a single positive
+number, or \code{NULL} (the default) for the ratio of the heights of the
+text on the page as it is and on the page flipped. It applies only to
+tables that together are taller than one page (see the section on page
+orientation); to turn a shorter table, ask for \code{"landscape"}.}
+
+\item{typst_top_level}{\code{TRUE} (the default) when the tables are printed
+at the top level of the document; \code{FALSE} makes \code{typst_page} \code{"none"},
+with a message, where a caller cannot promise that.}
 }
 \value{
 With \code{tabtibble.knitr.auto.asis} \code{TRUE} (the default), a
@@ -60,7 +84,7 @@ Typst \verb{#outline(target: figure.where(kind: "quarto-float-tbl"))} (the
 list of tables; that outline call belongs in the report template, not
 here). The caption is emitted once, as the Div's trailing paragraph,
 which Quarto promotes to the figure's caption; it is Typst/Pandoc-escaped
-(see \code{escape_typst()}) so caption text containing markup-significant
+(see \code{\link[topictable:typst_escape]{topictable::typst_escape()}}) so caption text containing markup-significant
 characters renders literally.
 
 Under plain R Markdown, that Div is skipped: rendered by plain Pandoc
@@ -81,6 +105,68 @@ writing directly with \code{cat()} (requiring \code{results='asis'}, with a
 warning when it is missing) -- useful if something downstream needs to
 see the literal \code{cat()} side effect rather than a returned value.
 }
+\section{Tables of the \code{"typst"} backend}{
+
+
+The \code{"typst"} backend writes tables with \code{\link[topictable:topic_table]{topictable::topic_table()}}, under
+Quarto. The help of that function says how the tables are laid out and what
+its arguments take. In a document rendered to PDF by LaTeX, to HTML or to
+Markdown, the tables are written as LaTeX or HTML. topictable has no output
+for other formats, such as Word, and stops there with an error, which names
+the arguments below rather than the attributes, as its other errors do.
+
+These attributes of a table give the arguments:\tabular{ll}{
+   Attribute of the table \tab Argument of \code{topictable::topic_table()} \cr
+   \code{"tabtibble_align"} \tab \code{align} (values for topic columns are not used) \cr
+   \code{"tabtibble_widths"} \tab \code{widths} \cr
+   \code{"tabtibble_header_cols"} \tab \code{header_cols} \cr
+   \code{"tabtibble_typst_raw"} \tab \code{raw_cols} \cr
+   \code{"tabtibble_topic_layout"} \tab \code{topic_layout} \cr
+   \code{"tabtibble_topic_labels"} \tab \code{topic_labels} \cr
+   \code{"tabtibble_topic_continued"} \tab \code{topic_continued} (\code{NA} for no mark) \cr
+}
+
+
+Everything else, such as rules, fonts and fills, follows the
+\code{topictable.options} option; see \code{\link[topictable:topictable_options]{topictable::topictable_options()}}. The
+other backends do not read the attributes, so under them a raw column is
+escaped like any other.
+}
+
+\section{Page orientation (Typst)}{
+
+
+Under Quarto with the \code{"typst"} backend, a printed \code{tab_list} (and a
+\code{tab_tibble}, through its \code{"tabtibble_page"} attribute) can choose the
+orientation of the pages its tables are on. It chooses once for all of
+them, so that tables with the same columns look alike, when Typst compiles
+the document. \code{\link[topictable:topic_table_page_open]{topictable::topic_table_page_open()}} has the rules in full.
+\itemize{
+\item \code{"none"} (the default): the tables are on the pages of the document.
+\item \code{"auto"}: the tables stay on the document's page where they fit it, and
+go to the page turned where they do not, or where they would be much
+taller than there (see \code{typst_page_limit}). Where they fit neither with
+a \code{"tabtibble_topic_layout"} of \code{"auto"}, topic columns move to the
+heading line.
+\item \code{"portrait"} or \code{"landscape"}: the tables are on a page of that
+orientation.
+}
+
+The tables, with their captions and the text of \code{tab_suffix} (such as
+footnotes), are written inside one wrapper, and a turned page starts and
+ends with it.
+
+\strong{The caller's guarantee.} With \code{typst_page} other than \code{"none"}, the
+tables must be printed at the top level of the document: not inside a
+Quarto div (a callout, a layout of columns), a list, or a Typst block,
+box, grid or page header. Typst refuses to change the page inside any of
+these, with the compile error "page configuration is not allowed inside
+of containers", which stops the document. The error comes only with a table
+that turns the page. A caller that cannot promise the top level gives
+\code{typst_top_level = FALSE}: the tables are then printed as with \code{"none"},
+with a message of class \code{tabtibble_message_typst_page_not_top_level}.
+}
+
 \seealso{
 Other knitters:
 \code{\link[=knit_print.tab_tibble]{knit_print.tab_tibble()}}

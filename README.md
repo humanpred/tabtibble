@@ -51,14 +51,12 @@ Each table is wrapped in a fenced Div with a Quarto label
 supplied, so it can be cross-referenced with `@tbl-<label>` and appears
 in a Typst list of tables when the report is rendered to a Typst PDF.
 Tables can be rendered as Markdown (the default, no extra dependency),
-or with `tinytable`, `gt`, `flextable`, or natively in `typst` (which
-also supports topic-grouped listings, reproducing LaTeX’s TopicLongTable
-– a group value is printed once, in its own column, and again at the top
-of each page the group continues onto, marked “(continued)” where there
-is room for the mark; the outermost grouping columns, or all of them,
-can instead be a heading line above each group, when a table is too wide
-for them all) via the `tabtibble.backend` option. The “(continued)” mark
-is on by default and makes a long listing compile a tenth to a half
-again as long, depending on the Typst version; the table’s
-`tabtibble_topic_continued` attribute set to `""` turns it off. See
+or with `tinytable`, `gt`, `flextable`, or natively in `typst`, via the
+`tabtibble.backend` option. The `typst` backend writes tables with the
+[topictable](https://github.com/humanpred/topictable) package. It
+supports topic-grouped listings, reproducing LaTeX’s TopicLongTable: a
+group value is shown once for its rows, and again at the top of each
+page the group continues onto, marked “(continued)”. Where a table is
+too wide for all its grouping columns, they can be a heading line above
+each group instead. See
 `vignette("example-usage", package = "tabtibble")` for details.

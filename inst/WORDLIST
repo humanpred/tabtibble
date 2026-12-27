@@ -1,6 +1,7 @@
 analyte
 asis
 backend's
+callout
 CLI
 CMD
 Codecov
@@ -14,8 +15,8 @@ knitr
 LaTeX's
 natively
 overridable
-pandoc
 Pandoc
+pandoc
 Rmd
 slugified
 slugify
@@ -23,9 +24,12 @@ tablist
 tibble
 tinytable
 TopicLongTable
+topictable
 tt
 Typst
-Typst's
 typst
+Typst's
+UA
 uncaptioned
 unclosed
+validator
