@@ -123,10 +123,14 @@ render_backend_table <- function(x, topic_cols = character(0), caption = NULL, .
     },
     tinytable = {
       require_backend_package("tinytable", backend)
-      # In LaTeX and HTML, tinytable writes the table in that language, and in
-      # the other formats as markup where the escapes of Typst text hold.
-      if (detect_output_target() %in% c("latex", "html")) {
-        tt_obj <- tinytable::format_tt(tinytable::tt(x, caption = caption, ...), escape = TRUE)
+      # tinytable writes these formats (as in its `infer_output()`) in their own
+      # language, and escapes for them. It writes Typst for "typst" and Markdown
+      # for every other format, where the escapes of Typst text hold.
+      if (isTRUE(knitr::pandoc_to() %in% c("latex", "beamer", "html", "revealjs", "docx"))) {
+        tt_obj <- tinytable::tt(x, caption = caption, ...)
+        # Not the caption, which is the caller's markup.
+        tt_obj <- tinytable::format_tt(tt_obj, i = seq_len(nrow(x)), escape = TRUE)
+        tt_obj <- tinytable::format_tt(tt_obj, i = "colnames", escape = TRUE)
       } else {
         tt_obj <- tinytable::tt(topictable::typst_escape_df(x), caption = caption, ...)
       }

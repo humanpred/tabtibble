@@ -130,12 +130,30 @@ test_that("the tinytable backend escapes text for the format it writes", {
   skip_if_not_installed("tinytable")
   old <- knitr::opts_knit$get("rmarkdown.pandoc.to")
   on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old))
-  d <- data.frame(a_b = c("x_y", "p*q", "<b>&"))
-  html <- tinytable_text(d, "html")
-  for (cell in c(">a_b<", ">x_y<", ">p*q<", ">&lt;b&gt;&amp;<")) expect_match(html, cell, fixed = TRUE)
+  d <- data.frame(a_b = c("x_y", "p*q", "<b>&", "r\n\ns"), n = c(1.5, NA, -2, 3))
+  for (to in c("html", "revealjs")) for (cell in c(">a_b<", ">x_y<", ">p*q<", ">&lt;b&gt;&amp;<")) {
+    expect_match(tinytable_text(d, to), cell, fixed = TRUE)
+  }
+  docx <- tinytable_text(d, "docx")
+  for (cell in c(">a_b<", ">x_y<", ">p*q<", ">&lt;b&gt;&amp;<")) expect_match(docx, cell, fixed = TRUE)
   latex <- tinytable_text(d, "latex")
+  expect_identical(gsub("beamer", "latex", tinytable_text(d, "beamer")), latex)
   for (cell in c("a\\_b", "x\\_y", "p*q", "<b>\\&")) expect_match(latex, cell, fixed = TRUE)
   expect_no_match(latex, "\\*", fixed = TRUE)
-  typst <- tinytable_text(d, "typst")
-  for (cell in c("x\\_y", "p\\*q")) expect_match(typst, cell, fixed = TRUE)
+  # Markdown, for which tinytable itself escapes nothing.
+  for (to in c("typst", "gfm", "markdown_strict", "epub3", "html4")) {
+    text <- tinytable_text(d, to)
+    for (cell in c("x\\_y", "p\\*q", "\\<b\\>", "r s")) expect_match(text, cell, fixed = TRUE)
+  }
+})
+
+test_that("the tinytable backend leaves the markup of a caption as it is", {
+  skip_if_not_installed("tinytable")
+  old <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old))
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "latex")
+  out <- with_tabtibble_render_mode("rmarkdown", with_tabtibble_backend("tinytable", {
+    capture.output(render_backend_table(data.frame(a = 1), caption = "Dose $\\mu$g"))
+  }))
+  expect_match(paste(out, collapse = "\n"), "caption={Dose $\\mu$g}", fixed = TRUE)
 })

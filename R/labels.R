@@ -40,7 +40,7 @@ validate_caption <- function(caption) {
   if (length(missing_caption) > 0) {
     stop(
       sprintf(
-        "`caption` must not be missing (NA), as for table %s; use \"\" for a table without a caption.",
+        "`caption` must not be missing (NA), as for table %s; use \"\", and a `label`, for a table without a caption.",
         paste(missing_caption, collapse = ", ")
       ),
       call. = FALSE

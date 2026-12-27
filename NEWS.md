@@ -2,7 +2,7 @@
 
 * A missing (`NA`) caption is an error that says which table has it. It was
   printed as "NA", or stopped with an error about something else. `""` is a
-  table without a caption.
+  table without a caption; where several have none, give each a `label`.
 * The label of a caption that starts with the word "Tbl" does not start with
   `tbl-`, so that `new_tab_tibble()` accepts its own result. References to such
   a table by its derived label have to be changed.
@@ -11,7 +11,8 @@
 * A `tabtibble.backend` option that is not the name of a backend is always an
   error. A number could leave out the tables without notice.
 * The `"tinytable"` backend shows characters such as `_` and `*` as they are in
-  HTML and LaTeX documents, without a backslash.
+  HTML, LaTeX and Word documents, without a backslash. Column names are escaped
+  there, too.
 
 # tabtibble 0.0.2.9006
 
