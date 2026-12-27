@@ -6,7 +6,12 @@ Print a tab_tibble
 
 ``` r
 # S3 method for class 'tab_tibble'
-knit_print(x, ...)
+knit_print(
+  x,
+  ...,
+  typst_page = attr(x, "tabtibble_page", exact = TRUE),
+  typst_page_limit = attr(x, "tabtibble_page_limit", exact = TRUE)
+)
 ```
 
 ## Arguments
@@ -18,6 +23,13 @@ knit_print(x, ...)
 - ...:
 
   Passed to subsequent methods
+
+- typst_page, typst_page_limit:
+
+  How the tables choose their page orientation, and the wrap limit of
+  that choice: by default the `"tabtibble_page"` and
+  `"tabtibble_page_limit"` attributes of `x`. See
+  [`knit_print.tab_list()`](https://humanpred.github.io/tabtibble/reference/knit_print.tab_list.md).
 
 ## Value
 

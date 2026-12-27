@@ -14,7 +14,10 @@ knit_print(
   topic_cols = NULL,
   print_fun = NULL,
   tab_prefix = NULL,
-  tab_suffix = "\n\n"
+  tab_suffix = "\n\n",
+  typst_page = NULL,
+  typst_page_limit = NULL,
+  typst_top_level = TRUE
 )
 ```
 
@@ -43,12 +46,13 @@ knit_print(
 
   A list the same length as `x`, each element a character vector of
   column names whose values group the rows and repeat on each page (used
-  only by the `"typst"` backend; see
-  [`render_typst_table()`](https://humanpred.github.io/tabtibble/reference/render_typst_table.md));
-  `NULL` (the default) is treated as an empty vector for every table.
-  Before a table using the `"typst"` backend, a Typst rule allowing its
-  figure to break across pages is emitted ahead of the table's own
-  crossref div – see `emit_typst_breakable_figure_rule()`.
+  only by the `"typst"` backend; see the section on its tables); `NULL`
+  (the default) is treated as an empty vector for every table. Before a
+  table using the `"typst"` backend, Typst rules are emitted ahead of
+  the table's own crossref div that let its figure break across pages
+  and keep its caption on the page of its first rows, never alone at the
+  foot of a page – see
+  [`topictable::typst_figure_rules()`](https://humanpred.github.io/topictable/reference/typst_figure_rules.html).
 
 - print_fun:
 
@@ -58,7 +62,34 @@ knit_print(
 
 - tab_prefix, tab_suffix:
 
-  Any text to add before/after each figure (`NULL` to omit)
+  Any text to add before/after each figure (`NULL` to omit).
+  `tab_suffix` can also be one string for each table, such as each
+  table's footnotes; with `typst_page` it is inside the wrapper, on the
+  pages of the tables.
+
+- typst_page:
+
+  How the tables choose the orientation of their pages, once for all of
+  them: `"none"` (the default, `NULL` too), `"auto"`, `"portrait"` or
+  `"landscape"`. Used only under Quarto with the `"typst"` backend; with
+  any other backend it does nothing. Other than `"none"`, the tables
+  must be printed at the top level of the document, not inside any
+  container, or a table that turns the page stops the document (see the
+  section on page orientation, and `typst_top_level`).
+
+- typst_page_limit:
+
+  The wrap limit of `"auto"`: a single positive number, or `NULL` (the
+  default) for the ratio of the heights of the text on the page as it is
+  and on the page flipped. It applies only to tables that together are
+  taller than one page (see the section on page orientation); to turn a
+  shorter table, ask for `"landscape"`.
+
+- typst_top_level:
+
+  `TRUE` (the default) when the tables are printed at the top level of
+  the document; `FALSE` makes `typst_page` `"none"`, with a message,
+  where a caller cannot promise that.
 
 ## Value
 
@@ -82,7 +113,7 @@ appears in a Typst
 tables; that outline call belongs in the report template, not here). The
 caption is emitted once, as the Div's trailing paragraph, which Quarto
 promotes to the figure's caption; it is Typst/Pandoc-escaped (see
-[`escape_typst()`](https://humanpred.github.io/tabtibble/reference/escape_typst.md))
+[`topictable::typst_escape()`](https://humanpred.github.io/topictable/reference/typst_escape.html))
 so caption text containing markup-significant characters renders
 literally.
 
@@ -107,6 +138,72 @@ writing directly with [`cat()`](https://rdrr.io/r/base/cat.html)
 if something downstream needs to see the literal
 [`cat()`](https://rdrr.io/r/base/cat.html) side effect rather than a
 returned value.
+
+## Tables of the `"typst"` backend
+
+The `"typst"` backend writes tables with
+[`topictable::topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.html),
+under Quarto. The help of that function says how the tables are laid out
+and what its arguments take. In a document rendered to PDF by LaTeX, to
+HTML or to Markdown, the tables are written as LaTeX or HTML. topictable
+has no output for other formats, such as Word, and stops there with an
+error, which names the arguments below rather than the attributes, as
+its other errors do.
+
+These attributes of a table give the arguments:
+
+|  |  |
+|----|----|
+| Attribute of the table | Argument of [`topictable::topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.html) |
+| `"tabtibble_align"` | `align` (values for topic columns are not used) |
+| `"tabtibble_widths"` | `widths` |
+| `"tabtibble_header_cols"` | `header_cols` |
+| `"tabtibble_typst_raw"` | `raw_cols` |
+| `"tabtibble_topic_layout"` | `topic_layout` |
+| `"tabtibble_topic_labels"` | `topic_labels` |
+| `"tabtibble_topic_continued"` | `topic_continued` (`NA` for no mark) |
+
+Everything else, such as rules, fonts and fills, follows the
+`topictable.options` option; see
+[`topictable::topictable_options()`](https://humanpred.github.io/topictable/reference/topictable_options.html).
+The other backends do not read the attributes, so under them a raw
+column is escaped like any other.
+
+## Page orientation (Typst)
+
+Under Quarto with the `"typst"` backend, a printed `tab_list` (and a
+`tab_tibble`, through its `"tabtibble_page"` attribute) can choose the
+orientation of the pages its tables are on. It chooses once for all of
+them, so that tables with the same columns look alike, when Typst
+compiles the document.
+[`topictable::topic_table_page_open()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.html)
+has the rules in full.
+
+- `"none"` (the default): the tables are on the pages of the document.
+
+- `"auto"`: the tables stay on the document's page where they fit it,
+  and go to the page turned where they do not, or where they would be
+  much taller than there (see `typst_page_limit`). Where they fit
+  neither with a `"tabtibble_topic_layout"` of `"auto"`, topic columns
+  move to the heading line.
+
+- `"portrait"` or `"landscape"`: the tables are on a page of that
+  orientation.
+
+The tables, with their captions and the text of `tab_suffix` (such as
+footnotes), are written inside one wrapper, and a turned page starts and
+ends with it.
+
+**The caller's guarantee.** With `typst_page` other than `"none"`, the
+tables must be printed at the top level of the document: not inside a
+Quarto div (a callout, a layout of columns), a list, or a Typst block,
+box, grid or page header. Typst refuses to change the page inside any of
+these, with the compile error "page configuration is not allowed inside
+of containers", which stops the document. The error comes only with a
+table that turns the page. A caller that cannot promise the top level
+gives `typst_top_level = FALSE`: the tables are then printed as with
+`"none"`, with a message of class
+`tabtibble_message_typst_page_not_top_level`.
 
 ## See also
 

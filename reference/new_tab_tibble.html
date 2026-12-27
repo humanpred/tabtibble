@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tabtibble</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9006</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,11 +61,11 @@ column, one character vector per table, naming columns – in
 outer-to-inner order – whose values the <code>"typst"</code> backend prints once
 for each group of rows, and again on each page the group continues
 onto, instead of repeating them on every row; see
-<code><a href="render_typst_table.html">render_typst_table()</a></code>). When <code>label</code> is absent or <code>NA</code>/empty for a
+<code><a href="knit_print.tab_list.html">knit_print.tab_list()</a></code>). When <code>label</code> is absent or <code>NA</code>/empty for a
 row, a stable label is derived from that row's caption, so re-rendering
 the same caption always yields the same label. Each <code>topic_cols[[i]]</code>
-must name columns present in <code>table[[i]]</code>, and <code>table[[i]]</code> must
-already be sorted by them.</p></dd>
+must name columns present in <code>table[[i]]</code>, and the rows of each group
+must already be together in <code>table[[i]]</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

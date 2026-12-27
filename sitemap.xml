@@ -9,7 +9,6 @@
 <url><loc>https://humanpred.github.io/tabtibble/reference/derive_label.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/detect_output_target.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/detect_render_mode.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/escape_typst.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/index.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/knit_print.tab_list.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/knit_print.tab_tibble.html</loc></url>
@@ -17,14 +16,7 @@
 <url><loc>https://humanpred.github.io/tabtibble/reference/print_tabtibble.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/reexports.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/render_backend_table.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/render_typst_table.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_align.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_caption.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_header_cols.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_topic_continued.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_topic_labels.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_topic_layout.html</loc></url>
-<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_widths.html</loc></url>
+<url><loc>https://humanpred.github.io/tabtibble/reference/resolve_typst_page.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/tabtibble_missing_package_error.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/validate_label.html</loc></url>
 <url><loc>https://humanpred.github.io/tabtibble/reference/validate_topic_cols.html</loc></url>

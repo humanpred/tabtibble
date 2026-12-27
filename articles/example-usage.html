@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tabtibble</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9006</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -589,16 +589,15 @@ once, for every backend, so you never need to escape them yourself.</p>
 <div class="section level2">
 <h2 id="topic-grouped-listings-typst-backend">Topic-grouped listings (<code>"typst"</code> backend)<a class="anchor" aria-label="anchor" href="#topic-grouped-listings-typst-backend"></a>
 </h2>
-<p>The <code>"typst"</code> backend reproduces what LaTeX’s
-TopicLongTable gave: a listing sorted by one or more “topic” columns
-(for example subject, then analyte) that prints each topic value once,
-in the first row of its group, instead of repeating it on every row. The
-topic columns are the table’s first columns. When the group runs onto
-the next page, the column header repeats at the top of that page and the
-topic values are printed again in its first row, so a reader never sees
-a page of data with no idea which subject it belongs to. Declare the
-topic columns with <code>topic_cols</code>; the underlying table must
-already be sorted by them:</p>
+<p>The <code>"typst"</code> backend writes tables with the <a href="https://github.com/humanpred/topictable" class="external-link">topictable</a> package,
+and reproduces what LaTeX’s TopicLongTable gave: a listing grouped by
+one or more “topic” columns (for example subject, then analyte) that
+shows each topic value once for the rows of its group, instead of
+repeating it on every row. When the group runs onto the next page, the
+column header and the topic values are repeated at the top of that
+page.</p>
+<p>Declare the topic columns with <code>topic_cols</code>. The rows of
+each group must already be together:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conc</span> <span class="op">&lt;-</span></span>
 <span>  <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
@@ -660,66 +659,32 @@ already be sorted by them:</p>
 </tbody>
 </table>
 <p>A value repeated at the top of a later page is followed by a
-continuation mark, “S001 (continued)”. The
+continuation mark, “S001 (continued)”, where there is room for it. The
 <code>tabtibble_topic_continued</code> attribute of the table gives
-another mark, or <code>""</code> for none:</p>
+another mark, or <code>NA</code> for none:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conc_cont</span> <span class="op">&lt;-</span> <span class="va">conc</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">conc_cont</span>, <span class="st">"tabtibble_topic_continued"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"(cont.)"</span></span>
 <span><span class="va">conc_plain</span> <span class="op">&lt;-</span> <span class="va">conc</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">conc_plain</span>, <span class="st">"tabtibble_topic_continued"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">""</span></span></code></pre></div>
-<p>The mark costs a table nothing. With it, every row is as tall and
-every page holds the same rows as without it, and no table is refused
-because of it. A table with room for its marks gives it to them: its
-topic columns are as wide as their marked values, on every page, and
-every repeat has its mark. A table too wide for that is laid out as it
-is without a mark, and a repeat in it shows the mark only where the mark
-fits on the last line of the repeated value; elsewhere it is the value
-alone. (A table that gives a column a share of its width, with a
-<code>tabtibble_widths</code> value such as <code>"2fr"</code>, is laid
-out that way too.) A shorter mark, such as “(cont.)”, fits more
-often.</p>
-<p>What topic columns and the mark do cost is compile time, and how much
-depends on the Typst version, the machine and the table. Of a long
-listing, a table with its topic columns as columns has been measured at
-one and a half to three times the compile time of the same cells in a
-plain table, and with the default mark at two to three times (the lower
-figures under Typst 0.15.1, the higher under 0.14.2); with every topic
-column in the heading line (see below) it takes about as long as a plain
-table, and with the mark one and a half to two times as long. In a
-report whose long listings make that matter,
-<code>tabtibble_topic_continued = ""</code> avoids the mark’s part.</p>
-<p>A topic value is kept in one piece. If a table is so wide that Typst
-has to narrow a topic column, its values wrap and every row of a group
-is as tall as the group’s wrapped value; and a table whose topic column
-would be narrower than a word of its values, or whose topic value would
-be taller than a page, is refused when it is compiled, with an error
-that names the table and the column and says what to do: more width for
-the table, shorter values, or the heading line.</p>
-<p><code>tabtibble_topic_layout = "header"</code> takes the topic
-columns out of the table’s columns and writes their values in a heading
-line above each group’s rows, at the left of the table (“S001”, or with
-several topic columns “A, S001”). That line repeats under the column
-header on every page the group continues onto, there with the mark at
-its end (“A, S001 (continued)”) where the line has room for it. It
-leaves the whole width of the page to the other columns, at the cost of
-a line for each group and each page:</p>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">conc_plain</span>, <span class="st">"tabtibble_topic_continued"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></code></pre></div>
+<p>A table whose topic column would be narrower than a word of its
+values, or whose topic value would be taller than a page, is refused
+when Typst compiles it, with an error that names the table and the
+column.</p>
+<p><code>tabtibble_topic_layout = "header"</code> writes the topic
+values in a heading line above each group’s rows (“S001”, or with
+several topic columns “A, S001”) rather than in columns. That leaves the
+whole width of the page to the other columns, at the cost of a line for
+each group and each page:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conc_header</span> <span class="op">&lt;-</span> <span class="va">conc</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">conc_header</span>, <span class="st">"tabtibble_topic_layout"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"header"</span></span></code></pre></div>
-<p>A heading line is never refused, and has limits of its own. Typst
-lays it out like any header row: a word in it that is wider than the
-table runs over the table’s edge, and a line so tall that it leaves no
-room for a row under it on a page runs off the page.</p>
 <p>A table with several topic columns can do both: when there is not
 room to give every topic column a column, put the outermost ones in the
 heading line and keep the others as columns. Give
 <code>tabtibble_topic_layout</code> one value for each topic column, in
 their order or named by them. Here the part is in the heading line
-(“part: A”) and the subject stays a column; under each new part the
-subjects start again, and on a page the table continues onto both the
-heading line and the subject are repeated, each with the mark where it
-has room:</p>
+(“part: A”) and the subject stays a column:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">conc_parts</span> <span class="op">&lt;-</span></span>
 <span>  <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
@@ -738,8 +703,43 @@ has room:</p>
 <span>    topic_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"part"</span>, <span class="st">"subject"</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="../reference/new_tab_tibble.html">new_tab_tibble</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><code>tabtibble_topic_layout = "auto"</code> leaves the choice to the
+table when the document is compiled. Every topic column is a column
+where the table fits that way; otherwise the outermost topic column
+moves to the heading line, then the next one, until the table fits:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">conc_auto</span> <span class="op">&lt;-</span> <span class="va">conc_parts</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">conc_auto</span>, <span class="st">"tabtibble_topic_layout"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"auto"</span></span></code></pre></div>
 <p>Only the outermost topic columns can be in the heading line:
 <code>c("column", "header")</code> is an error.</p>
+<div class="section level3">
+<h3 id="page-orientation-tabtibble_page">Page orientation (<code>tabtibble_page</code>)<a class="anchor" aria-label="anchor" href="#page-orientation-tabtibble_page"></a>
+</h3>
+<p>A <code>tab_tibble</code> can also choose the orientation of the
+pages its tables are on, once for all its tables, so that tables with
+the same columns look alike. Set its <code>tabtibble_page</code>
+attribute to <code>"auto"</code> (or force <code>"portrait"</code> or
+<code>"landscape"</code>); <code>"none"</code>, the default, prints as
+before. It works under Quarto with the <code>"typst"</code> backend;
+with any other backend the attribute does nothing.</p>
+<p>With <code>"auto"</code>, the tables stay on the document’s own page
+when they fit there and turning the page would not save pages
+(<code>tabtibble_page_limit</code> sets how much taller they may be than
+on the page turned). Otherwise they go on the turned page.</p>
+<p><strong>The tables must be printed at the top level of the
+document</strong>, not inside a callout, a layout of columns or any
+other container: Typst cannot turn a page inside one, and the document
+then stops with a compile error. A report generator that cannot promise
+this gives <code>knit_print(typst_top_level = FALSE)</code>, which
+prints the tables without turning any page. Give the tables’ footnotes
+as <code>tab_suffix</code>, one per table, so that they are on the
+tables’ pages.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">d_tab_page</span> <span class="op">&lt;-</span> <span class="va">d_tab_topic</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">d_tab_page</span>, <span class="st">"tabtibble_page"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"auto"</span></span></code></pre></div>
+<p>See <code><a href="https://humanpred.github.io/topictable/reference/topic_table_page_open.html" class="external-link">?topictable::topic_table_page_open</a></code> for the rules in
+full. A page is turned whole, so the turned pages start and end the
+tables.</p>
 <p>Without <code>topic_cols</code>, the <code>"typst"</code> backend is
 an ordinary table whose column header repeats on every page. The other
 backends ignore <code>topic_cols</code> gracefully: the named columns
@@ -750,7 +750,7 @@ attribute (a named character vector of <code>"left"</code>,
 <code>"right"</code>, or <code>"center"</code>) set on the table before
 calling <code><a href="../reference/new_tab_tibble.html">new_tab_tibble()</a></code>. Topic columns are always
 left-aligned:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">conc</span>, <span class="st">"tabtibble_align"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>subject <span class="op">=</span> <span class="st">"left"</span>, time <span class="op">=</span> <span class="st">"center"</span>, conc <span class="op">=</span> <span class="st">"right"</span><span class="op">)</span></span>
 <span><span class="va">d_tab_topic_aligned</span> <span class="op">&lt;-</span></span>
 <span>  <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>table <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">conc</span><span class="op">)</span>, caption <span class="op">=</span> <span class="st">"Aligned columns"</span>, topic_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"subject"</span><span class="op">)</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
@@ -768,7 +768,7 @@ table adjust it; the other backends ignore them. Those that name or
 count columns are about the columns that are not topic columns.</p>
 <p><code>tabtibble_header_cols</code> is the number of leading columns
 that label their rows; a vertical rule separates them from the rest:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">params</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>Parameter <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cmax"</span>, <span class="st">"tmax"</span><span class="op">)</span>, Value <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5.2</span>, <span class="fl">1.0</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">params</span>, <span class="st">"tabtibble_header_cols"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fl">1</span></span></code></pre></div>
 <p><code>tabtibble_widths</code> sets the column widths as Typst track
@@ -776,23 +776,28 @@ sizes: <code>"auto"</code>, a length such as <code>"3cm"</code> or
 <code>".5in"</code>, or a fraction of the remaining width such as
 <code>"2fr"</code>. Name every column, or give the widths in column
 order:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">params</span>, <span class="st">"tabtibble_widths"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>Parameter <span class="op">=</span> <span class="st">"auto"</span>, Value <span class="op">=</span> <span class="st">"1fr"</span><span class="op">)</span></span></code></pre></div>
 <p><code>tabtibble_topic_labels = TRUE</code> is for the
 <code>"header"</code> topic layout: it shows each topic value as
 “<column name>: <value>” (here “subject: S001”) rather than the value
 alone, so a topic line says what it is. In the default layout the column
 header names each topic column:</value></column></p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">conc_header</span>, <span class="st">"tabtibble_topic_labels"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="cn">TRUE</span></span></code></pre></div>
 <p><code>tabtibble_typst_raw</code> names columns whose cells are Typst
 markup, such as an equation, written without escaping. Any literal text
 in those cells must be escaped by the caller. Under the other backends,
 and under the markdown fallback outside Quarto, the column is escaped
 like any other, so its markup shows as text:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">names_tab</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>Parameter <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r.squared"</span>, <span class="st">"lambda.z"</span><span class="op">)</span>, Name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"$r^2$"</span>, <span class="st">"$lambda_z$"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">names_tab</span>, <span class="st">"tabtibble_typst_raw"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"Name"</span></span></code></pre></div>
+<p>Rules, fonts, fills and other styling are options of topictable, for
+all the tables of a session:</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>topictable.options <span class="op">=</span> <span class="fu">topictable</span><span class="fu">::</span><span class="fu"><a href="https://humanpred.github.io/topictable/reference/topictable_options.html" class="external-link">topictable_options</a></span><span class="op">(</span>topic_rule <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

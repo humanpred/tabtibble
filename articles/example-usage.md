@@ -153,15 +153,16 @@ yourself.
 
 ## Topic-grouped listings (`"typst"` backend)
 
-The `"typst"` backend reproduces what LaTeX’s TopicLongTable gave: a
-listing sorted by one or more “topic” columns (for example subject, then
-analyte) that prints each topic value once, in the first row of its
-group, instead of repeating it on every row. The topic columns are the
-table’s first columns. When the group runs onto the next page, the
-column header repeats at the top of that page and the topic values are
-printed again in its first row, so a reader never sees a page of data
-with no idea which subject it belongs to. Declare the topic columns with
-`topic_cols`; the underlying table must already be sorted by them:
+The `"typst"` backend writes tables with the
+[topictable](https://github.com/humanpred/topictable) package, and
+reproduces what LaTeX’s TopicLongTable gave: a listing grouped by one or
+more “topic” columns (for example subject, then analyte) that shows each
+topic value once for the rows of its group, instead of repeating it on
+every row. When the group runs onto the next page, the column header and
+the topic values are repeated at the top of that page.
+
+Declare the topic columns with `topic_cols`. The rows of each group must
+already be together:
 
 ``` r
 
@@ -201,55 +202,27 @@ knit_print(d_tab_topic)
 Concentrations by subject {.table}
 
 A value repeated at the top of a later page is followed by a
-continuation mark, “S001 (continued)”. The `tabtibble_topic_continued`
-attribute of the table gives another mark, or `""` for none:
+continuation mark, “S001 (continued)”, where there is room for it. The
+`tabtibble_topic_continued` attribute of the table gives another mark,
+or `NA` for none:
 
 ``` r
 
 conc_cont <- conc
 attr(conc_cont, "tabtibble_topic_continued") <- "(cont.)"
 conc_plain <- conc
-attr(conc_plain, "tabtibble_topic_continued") <- ""
+attr(conc_plain, "tabtibble_topic_continued") <- NA
 ```
 
-The mark costs a table nothing. With it, every row is as tall and every
-page holds the same rows as without it, and no table is refused because
-of it. A table with room for its marks gives it to them: its topic
-columns are as wide as their marked values, on every page, and every
-repeat has its mark. A table too wide for that is laid out as it is
-without a mark, and a repeat in it shows the mark only where the mark
-fits on the last line of the repeated value; elsewhere it is the value
-alone. (A table that gives a column a share of its width, with a
-`tabtibble_widths` value such as `"2fr"`, is laid out that way too.) A
-shorter mark, such as “(cont.)”, fits more often.
+A table whose topic column would be narrower than a word of its values,
+or whose topic value would be taller than a page, is refused when Typst
+compiles it, with an error that names the table and the column.
 
-What topic columns and the mark do cost is compile time, and how much
-depends on the Typst version, the machine and the table. Of a long
-listing, a table with its topic columns as columns has been measured at
-one and a half to three times the compile time of the same cells in a
-plain table, and with the default mark at two to three times (the lower
-figures under Typst 0.15.1, the higher under 0.14.2); with every topic
-column in the heading line (see below) it takes about as long as a plain
-table, and with the mark one and a half to two times as long. In a
-report whose long listings make that matter,
-`tabtibble_topic_continued = ""` avoids the mark’s part.
-
-A topic value is kept in one piece. If a table is so wide that Typst has
-to narrow a topic column, its values wrap and every row of a group is as
-tall as the group’s wrapped value; and a table whose topic column would
-be narrower than a word of its values, or whose topic value would be
-taller than a page, is refused when it is compiled, with an error that
-names the table and the column and says what to do: more width for the
-table, shorter values, or the heading line.
-
-`tabtibble_topic_layout = "header"` takes the topic columns out of the
-table’s columns and writes their values in a heading line above each
-group’s rows, at the left of the table (“S001”, or with several topic
-columns “A, S001”). That line repeats under the column header on every
-page the group continues onto, there with the mark at its end (“A, S001
-(continued)”) where the line has room for it. It leaves the whole width
-of the page to the other columns, at the cost of a line for each group
-and each page:
+`tabtibble_topic_layout = "header"` writes the topic values in a heading
+line above each group’s rows (“S001”, or with several topic columns “A,
+S001”) rather than in columns. That leaves the whole width of the page
+to the other columns, at the cost of a line for each group and each
+page:
 
 ``` r
 
@@ -257,19 +230,12 @@ conc_header <- conc
 attr(conc_header, "tabtibble_topic_layout") <- "header"
 ```
 
-A heading line is never refused, and has limits of its own. Typst lays
-it out like any header row: a word in it that is wider than the table
-runs over the table’s edge, and a line so tall that it leaves no room
-for a row under it on a page runs off the page.
-
 A table with several topic columns can do both: when there is not room
 to give every topic column a column, put the outermost ones in the
 heading line and keep the others as columns. Give
 `tabtibble_topic_layout` one value for each topic column, in their order
 or named by them. Here the part is in the heading line (“part: A”) and
-the subject stays a column; under each new part the subjects start
-again, and on a page the table continues onto both the heading line and
-the subject are repeated, each with the mark where it has room:
+the subject stays a column:
 
 ``` r
 
@@ -292,8 +258,52 @@ d_tab_parts <-
   new_tab_tibble()
 ```
 
+`tabtibble_topic_layout = "auto"` leaves the choice to the table when
+the document is compiled. Every topic column is a column where the table
+fits that way; otherwise the outermost topic column moves to the heading
+line, then the next one, until the table fits:
+
+``` r
+
+conc_auto <- conc_parts
+attr(conc_auto, "tabtibble_topic_layout") <- "auto"
+```
+
 Only the outermost topic columns can be in the heading line:
 `c("column", "header")` is an error.
+
+### Page orientation (`tabtibble_page`)
+
+A `tab_tibble` can also choose the orientation of the pages its tables
+are on, once for all its tables, so that tables with the same columns
+look alike. Set its `tabtibble_page` attribute to `"auto"` (or force
+`"portrait"` or `"landscape"`); `"none"`, the default, prints as before.
+It works under Quarto with the `"typst"` backend; with any other backend
+the attribute does nothing.
+
+With `"auto"`, the tables stay on the document’s own page when they fit
+there and turning the page would not save pages (`tabtibble_page_limit`
+sets how much taller they may be than on the page turned). Otherwise
+they go on the turned page.
+
+**The tables must be printed at the top level of the document**, not
+inside a callout, a layout of columns or any other container: Typst
+cannot turn a page inside one, and the document then stops with a
+compile error. A report generator that cannot promise this gives
+`knit_print(typst_top_level = FALSE)`, which prints the tables without
+turning any page. Give the tables’ footnotes as `tab_suffix`, one per
+table, so that they are on the tables’ pages.
+
+``` r
+
+d_tab_page <- d_tab_topic
+attr(d_tab_page, "tabtibble_page") <- "auto"
+```
+
+See
+[`?topictable::topic_table_page_open`](https://humanpred.github.io/topictable/reference/topic_table_page_open.html)
+for the rules in full. A page is turned whole, so the turned pages start
+and end the tables.
 
 Without `topic_cols`, the `"typst"` backend is an ordinary table whose
 column header repeats on every page. The other backends ignore
@@ -367,4 +377,12 @@ other, so its markup shows as text:
 
 names_tab <- tibble::tibble(Parameter = c("r.squared", "lambda.z"), Name = c("$r^2$", "$lambda_z$"))
 attr(names_tab, "tabtibble_typst_raw") <- "Name"
+```
+
+Rules, fonts, fills and other styling are options of topictable, for all
+the tables of a session:
+
+``` r
+
+options(topictable.options = topictable::topictable_options(topic_rule = TRUE))
 ```

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tabtibble</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9006</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,7 +52,10 @@
 <span>  topic_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  print_fun <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tab_prefix <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  tab_suffix <span class="op">=</span> <span class="st">"\n\n"</span></span>
+<span>  tab_suffix <span class="op">=</span> <span class="st">"\n\n"</span>,</span>
+<span>  typst_page <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  typst_page_limit <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  typst_top_level <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -81,11 +84,12 @@ derives a label from each caption via <code><a href="derive_label.html">derive_l
 <dt id="arg-topic-cols">topic_cols<a class="anchor" aria-label="anchor" href="#arg-topic-cols"></a></dt>
 <dd><p>A list the same length as <code>x</code>, each element a character
 vector of column names whose values group the rows and repeat on each
-page (used only by the <code>"typst"</code> backend; see <code><a href="render_typst_table.html">render_typst_table()</a></code>); <code>NULL</code>
+page (used only by the <code>"typst"</code> backend; see the section on its tables); <code>NULL</code>
 (the default) is treated as an empty vector for every table. Before a
-table using the <code>"typst"</code> backend, a Typst rule allowing its figure to
-break across pages is emitted ahead of the table's own crossref div –
-see <code>emit_typst_breakable_figure_rule()</code>.</p></dd>
+table using the <code>"typst"</code> backend, Typst rules are emitted ahead of the
+table's own crossref div that let its figure break across pages and keep
+its caption on the page of its first rows, never alone at the foot of a
+page – see <code><a href="https://humanpred.github.io/topictable/reference/typst_figure_rules.html" class="external-link">topictable::typst_figure_rules()</a></code>.</p></dd>
 
 
 <dt id="arg-print-fun">print_fun<a class="anchor" aria-label="anchor" href="#arg-print-fun"></a></dt>
@@ -96,7 +100,33 @@ print), <code>caption</code> (the caption for that data.frame), and <code>...</c
 
 <dt id="arg-tab-prefix-tab-suffix">tab_prefix, tab_suffix<a class="anchor" aria-label="anchor" href="#arg-tab-prefix-tab-suffix"></a></dt>
 <dd><p>Any text to add before/after each figure (<code>NULL</code>
-to omit)</p></dd>
+to omit). <code>tab_suffix</code> can also be one string for each table, such as
+each table's footnotes; with <code>typst_page</code> it is inside the wrapper, on
+the pages of the tables.</p></dd>
+
+
+<dt id="arg-typst-page">typst_page<a class="anchor" aria-label="anchor" href="#arg-typst-page"></a></dt>
+<dd><p>How the tables choose the orientation of their pages,
+once for all of them: <code>"none"</code> (the default, <code>NULL</code> too), <code>"auto"</code>,
+<code>"portrait"</code> or <code>"landscape"</code>. Used only under Quarto with the <code>"typst"</code>
+backend; with any other backend it does nothing. Other than <code>"none"</code>,
+the tables must be printed at the top level of the document, not inside
+any container, or a table that turns the page stops the document (see
+the section on page orientation, and <code>typst_top_level</code>).</p></dd>
+
+
+<dt id="arg-typst-page-limit">typst_page_limit<a class="anchor" aria-label="anchor" href="#arg-typst-page-limit"></a></dt>
+<dd><p>The wrap limit of <code>"auto"</code>: a single positive
+number, or <code>NULL</code> (the default) for the ratio of the heights of the
+text on the page as it is and on the page flipped. It applies only to
+tables that together are taller than one page (see the section on page
+orientation); to turn a shorter table, ask for <code>"landscape"</code>.</p></dd>
+
+
+<dt id="arg-typst-top-level">typst_top_level<a class="anchor" aria-label="anchor" href="#arg-typst-top-level"></a></dt>
+<dd><p><code>TRUE</code> (the default) when the tables are printed
+at the top level of the document; <code>FALSE</code> makes <code>typst_page</code> <code>"none"</code>,
+with a message, where a caller cannot promise that.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -117,7 +147,7 @@ Typst <code>#outline(target: figure.where(kind: "quarto-float-tbl"))</code> (the
 list of tables; that outline call belongs in the report template, not
 here). The caption is emitted once, as the Div's trailing paragraph,
 which Quarto promotes to the figure's caption; it is Typst/Pandoc-escaped
-(see <code><a href="escape_typst.html">escape_typst()</a></code>) so caption text containing markup-significant
+(see <code><a href="https://humanpred.github.io/topictable/reference/typst_escape.html" class="external-link">topictable::typst_escape()</a></code>) so caption text containing markup-significant
 characters renders literally.</p>
 <p>Under plain R Markdown, that Div is skipped: rendered by plain Pandoc
 (no Quarto filter to interpret it), it would show up as a literal,
@@ -135,6 +165,52 @@ whatever the chunk's own <code>results</code> setting, so a chunk printing a
 writing directly with <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> (requiring <code>results='asis'</code>, with a
 warning when it is missing) – useful if something downstream needs to
 see the literal <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> side effect rather than a returned value.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="tables-of-the-typst-backend">Tables of the <code>"typst"</code> backend<a class="anchor" aria-label="anchor" href="#tables-of-the-typst-backend"></a></h2>
+
+
+
+<p>The <code>"typst"</code> backend writes tables with <code><a href="https://humanpred.github.io/topictable/reference/topic_table.html" class="external-link">topictable::topic_table()</a></code>, under
+Quarto. The help of that function says how the tables are laid out and what
+its arguments take. In a document rendered to PDF by LaTeX, to HTML or to
+Markdown, the tables are written as LaTeX or HTML. topictable has no output
+for other formats, such as Word, and stops there with an error, which names
+the arguments below rather than the attributes, as its other errors do.</p>
+<p>These attributes of a table give the arguments:</p><table class="table table"><tr><td>Attribute of the table</td><td>Argument of <code><a href="https://humanpred.github.io/topictable/reference/topic_table.html" class="external-link">topictable::topic_table()</a></code></td></tr><tr><td><code>"tabtibble_align"</code></td><td><code>align</code> (values for topic columns are not used)</td></tr><tr><td><code>"tabtibble_widths"</code></td><td><code>widths</code></td></tr><tr><td><code>"tabtibble_header_cols"</code></td><td><code>header_cols</code></td></tr><tr><td><code>"tabtibble_typst_raw"</code></td><td><code>raw_cols</code></td></tr><tr><td><code>"tabtibble_topic_layout"</code></td><td><code>topic_layout</code></td></tr><tr><td><code>"tabtibble_topic_labels"</code></td><td><code>topic_labels</code></td></tr><tr><td><code>"tabtibble_topic_continued"</code></td><td><code>topic_continued</code> (<code>NA</code> for no mark)</td></tr></table><p>Everything else, such as rules, fonts and fills, follows the
+<code>topictable.options</code> option; see <code><a href="https://humanpred.github.io/topictable/reference/topictable_options.html" class="external-link">topictable::topictable_options()</a></code>. The
+other backends do not read the attributes, so under them a raw column is
+escaped like any other.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="page-orientation-typst-">Page orientation (Typst)<a class="anchor" aria-label="anchor" href="#page-orientation-typst-"></a></h2>
+
+
+
+<p>Under Quarto with the <code>"typst"</code> backend, a printed <code>tab_list</code> (and a
+<code>tab_tibble</code>, through its <code>"tabtibble_page"</code> attribute) can choose the
+orientation of the pages its tables are on. It chooses once for all of
+them, so that tables with the same columns look alike, when Typst compiles
+the document. <code><a href="https://humanpred.github.io/topictable/reference/topic_table_page_open.html" class="external-link">topictable::topic_table_page_open()</a></code> has the rules in full.</p><ul><li><p><code>"none"</code> (the default): the tables are on the pages of the document.</p></li>
+<li><p><code>"auto"</code>: the tables stay on the document's page where they fit it, and
+go to the page turned where they do not, or where they would be much
+taller than there (see <code>typst_page_limit</code>). Where they fit neither with
+a <code>"tabtibble_topic_layout"</code> of <code>"auto"</code>, topic columns move to the
+heading line.</p></li>
+<li><p><code>"portrait"</code> or <code>"landscape"</code>: the tables are on a page of that
+orientation.</p></li>
+</ul><p>The tables, with their captions and the text of <code>tab_suffix</code> (such as
+footnotes), are written inside one wrapper, and a turned page starts and
+ends with it.</p>
+<p><strong>The caller's guarantee.</strong> With <code>typst_page</code> other than <code>"none"</code>, the
+tables must be printed at the top level of the document: not inside a
+Quarto div (a callout, a layout of columns), a list, or a Typst block,
+box, grid or page header. Typst refuses to change the page inside any of
+these, with the compile error "page configuration is not allowed inside
+of containers", which stops the document. The error comes only with a table
+that turns the page. A caller that cannot promise the top level gives
+<code>typst_top_level = FALSE</code>: the tables are then printed as with <code>"none"</code>,
+with a message of class <code>tabtibble_message_typst_page_not_top_level</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

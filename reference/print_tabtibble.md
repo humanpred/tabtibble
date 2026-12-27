@@ -44,7 +44,7 @@ print_tabtibble(x, caption = NULL, ..., topic_cols = character(0))
   Character vector of column names whose values group the rows and
   repeat on each page; only used by the `"typst"` backend under Quarto
   (see
-  [`render_typst_table()`](https://humanpred.github.io/tabtibble/reference/render_typst_table.md)).
+  [`knit_print.tab_list()`](https://humanpred.github.io/tabtibble/reference/knit_print.tab_list.md)).
 
 ## Value
 

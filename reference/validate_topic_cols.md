@@ -21,4 +21,6 @@ validate_topic_cols(tables, topic_cols)
 ## Value
 
 A list the same length as `tables`, each element a (possibly empty)
-character vector, validated against its table.
+character vector that
+[`topictable::topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.html)
+takes for its table.

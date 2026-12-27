@@ -1,5 +1,200 @@
 # Changelog
 
+## tabtibble 0.0.2.9006
+
+- The `"typst"` backend writes its tables with the new package
+  topictable, which has the table writer, the page orientation and the
+  escaping of Typst text that were in tabtibble. The `"tabtibble_*"`
+  attributes of a table are as before, except for these:
+  - `"tabtibble_topic_continued"` of `NA` gives no continuation mark.
+    `""` is an error.
+  - `"tabtibble_align"` that names a column the table has not is an
+    error, and it no longer has to name every column.
+  - The attributes that name columns or give text are character vectors,
+    not factors.
+- The `"typst"` backend refuses a table without columns, one with two
+  columns of the same name, and one with a column that holds several (a
+  matrix).
+- Tables of the `"typst"` backend have the look of topictable: a topic
+  value is one cell that spans the rows of its group, a group that fits
+  on a page is kept on one page, and a rule is above the column header.
+  The `topictable.options` option changes these and the rules, fonts and
+  fills of the tables.
+- Under Quarto, the `"typst"` backend also writes its tables in
+  documents rendered to HTML, to Markdown, and to PDF by LaTeX. They
+  were missing there without notice. In other formats, such as Word, it
+  is now an error.
+- The rows of a table with `topic_cols` no longer have to be sorted by
+  them. The rows of each group have to be together.
+- What a printed `gt`, `tinytable`, `flextable` or topictable table
+  needs from its document, such as LaTeX packages, is now given to
+  knitr.
+- `^` in the text of a caption or cell shows as it is, rather than as
+  the start of a superscript, and a caption can start with `:`.
+- In Typst, the metadata that say what a table or a page wrapper decided
+  are named `<topictable-topic-form>` and `<topictable-page>`.
+
+## tabtibble 0.0.2.9005
+
+- A table printed with the `"typst"` backend under Quarto keeps its
+  caption on the page of its first rows: a caption that would be left
+  alone at the foot of a page goes to the next page with the table,
+  inside a page wrapper (`"tabtibble_page"`) and outside one, on
+  portrait and landscape pages. A table longer than a page still breaks,
+  its caption once, on its first page. The rule is written with the rule
+  that lets the table’s figure break, before each table
+  (`emit_typst_figure_rules()`), and changes nothing where no caption
+  would be left alone: the page decisions and the continuation marks are
+  as before.
+
+## tabtibble 0.0.2.9004
+
+- A printed `tab_tibble` (through its `"tabtibble_page"` attribute) or
+  `tab_list` (the `typst_page` argument of
+  [`knit_print()`](https://rdrr.io/pkg/knitr/man/knit_print.html)) can
+  choose the orientation of the pages its tables are on, under Quarto
+  with the `"typst"` backend: `"auto"`, `"portrait"` or `"landscape"`;
+  `"none"`, the default, prints as before. It is decided once for all
+  the tables of the printed `tab_tibble`, when the document is compiled,
+  from the page’s settings and from measuring the tables. With `"auto"`
+  the tables are on the first of: the document’s own page, every topic
+  column a column, where nothing is too narrow and the tables are no
+  more than `"tabtibble_page_limit"` times as tall as on the page turned
+  (by default the ratio of the two pages’ text heights: no more pages
+  than turned); the page turned, every topic column a column; the
+  document’s page with the fewest topic columns in the heading line; the
+  page turned with them; and as a last resort the page turned with every
+  topic column in the heading line and nothing refused, what is too wide
+  running over. A document whose page is already landscape is never
+  turned. `"portrait"` and `"landscape"` give the orientation, and the
+  form is still found by measuring. Each wrapper records what it decided
+  in one element of metadata (`<tabtibble-page>`).
+  - The tables must be printed at the top level of the document. Inside
+    a Quarto div, a list or a Typst container, a table that turns the
+    page is Typst’s compile error “page configuration is not allowed
+    inside of containers”. `knit_print(typst_top_level = FALSE)` prints
+    the tables without turning any page, with a message of class
+    `tabtibble_message_typst_page_not_top_level`.
+  - `tab_suffix` can be one string for each table, so that each table’s
+    footnotes are inside the wrapper, on its pages.
+  - Limits: a table too wide for any page overruns at the last resort;
+    turning the page starts the tables on a new page and ends them on
+    their own, so the page before can end early; the turned pages carry
+    the document’s header, footer and page numbers across their long
+    side, and are landscape pages in the PDF; a word in a cell is taken
+    whole, also where the document hyphenates, so a table can be turned
+    that Typst could have kept by hyphenating.
+  - Tables that together, with their captions and `tab_suffix` text, are
+    no taller than one page of the document’s own orientation are never
+    turned for wrapping: the wrap limit applies only to tables longer
+    than a page, an explicit `tabtibble_page_limit` included (ask for
+    `"landscape"` to turn a short table). A table that does not fit the
+    page’s width is still turned. The record says when this rule kept
+    the tables (`one-page`).
+  - A page of automatic width or height is never turned; on it the steps
+    that can still be decided are taken on the document’s page.
+  - The heights and widths decided from are the table’s own, measured as
+    Typst lays it out (the column header in its row, so the document’s
+    rules for that row count); a rule for a body row by its number is
+    not taken into account. A raw `table.cell` that only styles itself
+    is read as its body; one that sets an inset is read as its body as a
+    lower bound, so its table is decided from what can be read of it;
+    one that spans rows or columns is not read, and its table is taken
+    to fit where no topic column of it is a column. The record says
+    `none` (not checked) for whether such a table overruns.
+  - Deciding costs compile time only where a table is narrowed; see
+    [`?knit_print.tab_list`](https://humanpred.github.io/tabtibble/reference/knit_print.tab_list.md)
+    for times under Typst 0.14.2 and 0.15.1.
+
+## tabtibble 0.0.2.9003
+
+- New `"auto"` value of `tabtibble_topic_layout`, for all the topic
+  columns of a table at once: the table takes the first form it can be
+  laid out in, found when it is compiled. Every topic column is a column
+  where the table can be laid out that way (as with `"column"`, which
+  stays the default); otherwise the outermost topic column is in the
+  heading line, then the next one too, until the table can be laid out
+  or every topic column is in the line. An `"auto"` table is therefore
+  never refused for a topic column: not for one narrower than a word of
+  its values, and not for a value taller than the page. Whether a table
+  would be refused depends on the widths Typst gives its columns, which
+  no count of characters can tell, so Typst is asked: a probe with the
+  table’s columns is measured in the width the table has. The table is
+  the one the layout of the form it took gives, with the same mark,
+  labels and widths, and each table of a document finds its own form.
+  - Where a form has heading lines, it is tried with its tallest line
+    and its tallest value together, whichever groups they belong to. So
+    a table can have one topic column more in the heading line than it
+    strictly needed, and never one fewer.
+  - A table whose every column is a topic column keeps the innermost one
+    a column, and can still be refused for it. A table with a raw column
+    (`tabtibble_typst_raw`) whose cells are `table.cell`s of their own
+    cannot be read cell by cell, and puts every topic column in the
+    heading line.
+  - The heading line’s own limit is as it was: a heading line is never
+    refused, so a word in it wider than the table runs over the table’s
+    edge, and a line so tall that it leaves no room for a row under it
+    on a page runs off the page.
+  - `"auto"` for some topic columns with `"column"` or `"header"` for
+    others is an error.
+  - Finding the form costs compile time: a long listing takes about a
+    fifth longer with `"auto"` than with the layout it ends in, and
+    about a third longer where two forms had to be tried first, under
+    Typst 0.14.2 and under 0.15.1. For example, a listing of 3,000 rows
+    with two topic columns and five numeric columns compiled
+    - under Typst 0.15.1 in 6.4 s with `"column"` and in 7.6 s with
+      `"auto"`; one with twelve numeric columns and subjects of one long
+      word, which ends with both topic columns in the heading line, in
+      9.9 s with `"header"` and in 12.7 s with `"auto"`;
+    - under Typst 0.14.2, on another machine, in 5.7 s and 6.4 s, and in
+      8.4 s and 10.8 s.
+- Every table with topic columns now says which form it has, in one
+  element of metadata, which shows nothing and which a program can ask
+  for (`query(<tabtibble-topic-form>)` in Typst, `typst query` from
+  outside): the table’s caption, the layout asked for, and the names of
+  the topic columns in the heading line and of those shown as columns.
+  The table’s label is not in it: the table is not given its label,
+  which Quarto writes with the figure around the table.
+- The Typst source of a table with topic columns is written differently,
+  with the same output: the table’s data once (each topic column’s
+  distinct values, and the rows), and one function that builds the table
+  in a form, in place of the table written row by row in the form asked
+  for. Code that pins the source needs updating. How long the source is
+  depends on the layout. Of a listing of 3,000 rows, the source is about
+  a third shorter with every topic column as a column (432,257 to
+  275,024 bytes), about a sixth shorter with the outer topic columns in
+  the heading line and the others as columns, and about an eighth longer
+  with every topic column in the heading line (237,374 to 266,451
+  bytes).
+- A heading line repeated at the top of a page has its continuation mark
+  where its own table’s group continues, also with a table with heading
+  lines in the page header or footer. Before, all tables shared the one
+  record of the line laid out last, so such a table, laid out again on
+  every page, could take the mark from a repeat of the table under it or
+  give it one that was not its own. Each table now keeps its own entry,
+  named as its rows’ markers are, and removes it after its last row, so
+  the record holds only the tables being laid out (one entry for a table
+  in the page header, however many pages it is on).
+- A table with topic columns no longer measures its values’ words in the
+  column header’s style. The check that refuses a topic column narrower
+  than the longest word of its values measured those words inside the
+  column’s header cell, where a rule of the document for the header’s
+  row applies, while the values show in the body. Under a rule that
+  widens the header row’s text (`#show table.cell.where(y: 0): strong`,
+  bold, a larger size) an `"auto"` table could be refused (its probe
+  measured the words as the body shows them and took a form the check
+  then refused), and a `"column"` table could be refused although its
+  values fit their column. The words are now measured as the body shows
+  them, by one definition (`tabtibble-topic-word-width`) that the check
+  and the `"auto"` probe both use, and the check is in the column’s cell
+  of the table’s first row. The limit: a rule for a body row by its
+  number is not taken into account beyond the first under the column
+  header (row 1, or row 2 under a heading line), whose style the words
+  are measured in. A rule that makes that row’s text wider can refuse a
+  table whose values fit, or stop an `"auto"` table (before, a
+  `"column"` table compiled under such a rule); style rows by something
+  other than their number, or put the topic column in the heading line.
+
 ## tabtibble 0.0.2.9002
 
 - The `"typst"` backend shows the topic columns of a table
