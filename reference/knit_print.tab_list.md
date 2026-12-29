@@ -62,10 +62,10 @@ knit_print(
 
 - tab_prefix, tab_suffix:
 
-  Any text to add before/after each figure (`NULL` to omit).
-  `tab_suffix` can also be one string for each table, such as each
-  table's footnotes; with `typst_page` it is inside the wrapper, on the
-  pages of the tables.
+  Any text to add before/after each figure (`NULL` to omit), with a
+  blank line before and after the text. `tab_suffix` can also be one
+  string for each table, such as each table's footnotes; with
+  `typst_page` it is inside the wrapper, on the pages of the tables.
 
 - typst_page:
 

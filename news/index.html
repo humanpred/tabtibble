@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tabtibble</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9006</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2.9007</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,6 +36,14 @@
       <small>Source: <a href="https://github.com/humanpred/tabtibble/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.0.2.9007" id="tabtibble-0029007">tabtibble 0.0.2.9007<a class="anchor" aria-label="anchor" href="#tabtibble-0029007"></a></h2>
+<ul><li>A missing (<code>NA</code>) caption is an error that says which table has it. It was printed as “NA”, or stopped with an error about something else. <code>""</code> is a table without a caption; where several have none, give each a <code>label</code>.</li>
+<li>The label of a caption that starts with the word “Tbl” does not start with <code>tbl-</code>, so that <code><a href="../reference/new_tab_tibble.html">new_tab_tibble()</a></code> accepts its own result. References to such a table by its derived label have to be changed.</li>
+<li>The text of <code>tab_prefix</code> and <code>tab_suffix</code> has a blank line before and after it. Without line ends of its own, it ran into the markup of the table next to it.</li>
+<li>A <code>tabtibble.backend</code> option that is not the name of a backend is an error for every data.frame that is printed. A number could leave out the tables without notice.</li>
+<li>The <code>"tinytable"</code> backend shows characters such as <code>_</code> and <code>*</code> as they are in HTML, LaTeX and Word documents, without a backslash. Column names are escaped there, too.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.2.9006" id="tabtibble-0029006">tabtibble 0.0.2.9006<a class="anchor" aria-label="anchor" href="#tabtibble-0029006"></a></h2>
 <ul><li>The <code>"typst"</code> backend writes its tables with the new package topictable, which has the table writer, the page orientation and the escaping of Typst text that were in tabtibble. The <code>"tabtibble_*"</code> attributes of a table are as before, except for these:
