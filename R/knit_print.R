@@ -132,9 +132,9 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 #'   provided it is a function taking arguments of `x` (one data.frame to
 #'   print), `caption` (the caption for that data.frame), and `...`.
 #' @param tab_prefix,tab_suffix Any text to add before/after each figure (`NULL`
-#'   to omit). `tab_suffix` can also be one string for each table, such as
-#'   each table's footnotes; with `typst_page` it is inside the wrapper, on
-#'   the pages of the tables.
+#'   to omit), with a blank line before and after the text. `tab_suffix` can
+#'   also be one string for each table, such as each table's footnotes; with
+#'   `typst_page` it is inside the wrapper, on the pages of the tables.
 #' @param typst_page How the tables choose the orientation of their pages,
 #'   once for all of them: `"none"` (the default, `NULL` too), `"auto"`,
 #'   `"portrait"` or `"landscape"`. Used only under Quarto with the `"typst"`
@@ -159,6 +159,7 @@ knit_print.tab_tibble <- function(x, ..., typst_page = attr(x, "tabtibble_page",
 knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL, print_fun = NULL, tab_prefix = NULL, tab_suffix = "\n\n",
                                 typst_page = NULL, typst_page_limit = NULL, typst_top_level = TRUE) {
   stopifnot(length(x) == length(caption))
+  validate_caption(caption)
   page <- resolve_typst_page(typst_page)
   if (!is.logical(typst_top_level) || length(typst_top_level) != 1 || is.na(typst_top_level)) {
     stop("`typst_top_level` must be a single TRUE or FALSE.", call. = FALSE)
@@ -185,7 +186,7 @@ knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL
   }
 
   render <- function() {
-    backend <- getOption("tabtibble.backend", "markdown")
+    backend <- tabtibble_backend()
     mode <- detect_render_mode()
     wrapped <- typst_page_wrapped(x, page, mode, backend, print_fun, typst_top_level)
     if (wrapped) {
@@ -197,10 +198,10 @@ knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL
     }
     for (idx in seq_along(x)) {
       if (!is.null(tab_prefix)) {
-        cat(tab_prefix)
+        cat_apart(tab_prefix)
       }
       if (identical(mode, "quarto")) {
-        if (is.null(print_fun) && identical(backend, "typst") && is.data.frame(x[[idx]])) {
+        if (is.null(print_fun) && inherits(backend, "tabtibble_backend_typst") && is.data.frame(x[[idx]])) {
           cat_typst(topictable::typst_figure_rules())
         }
         cat("::: {#tbl-", label[[idx]], "}\n\n", sep = "")
@@ -216,7 +217,7 @@ knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL
         cat("\n", topictable::typst_escape(as.character(caption[[idx]])), "\n\n:::\n", sep = "")
       }
       if (!is.null(suffix)) {
-        cat(suffix[[idx]])
+        cat_apart(suffix[[idx]])
       }
     }
     if (wrapped) {
@@ -242,4 +243,17 @@ knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL
   }
   render()
   invisible(x)
+}
+
+# Write text between tables, with a blank line before and after it, so that it
+# is a paragraph and not part of the markup next to it. Blank text is written
+# as it is.
+cat_apart <- function(text) {
+  text <- paste(text, collapse = " ")
+  if (grepl("[^[:space:]]", text)) {
+    before <- if (grepl("^[ \t]*\n[ \t]*\n", text)) "" else if (grepl("^[ \t]*\n", text)) "\n" else "\n\n"
+    after <- if (grepl("\n[ \t]*\n[ \t]*$", text)) "" else if (grepl("\n[ \t]*$", text)) "\n" else "\n\n"
+    text <- paste0(before, text, after)
+  }
+  cat(text)
 }

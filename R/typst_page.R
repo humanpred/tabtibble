@@ -30,7 +30,7 @@ resolve_typst_page <- function(page = NULL) {
 # none either, with a message of class `tabtibble_message_typst_page_unavailable`.
 # Without Pandoc, as where source is printed at the console, that is Typst.
 typst_page_wrapped <- function(x, page, mode, backend, print_fun, top_level) {
-  if (identical(page, "none") || !identical(mode, "quarto") || !identical(backend, "typst") || length(x) == 0 ||
+  if (identical(page, "none") || !identical(mode, "quarto") || !inherits(backend, "tabtibble_backend_typst") || length(x) == 0 ||
     !(is.null(knitr::pandoc_to()) || identical(detect_output_target(), "typst"))) {
     return(FALSE)
   }

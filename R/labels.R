@@ -34,6 +34,21 @@ validate_label <- function(x) {
   invisible(x)
 }
 
+# Stop where a caption is missing: it would be written as "NA".
+validate_caption <- function(caption) {
+  missing_caption <- which(is.na(caption))
+  if (length(missing_caption) > 0) {
+    stop(
+      sprintf(
+        "`caption` must not be missing (NA), as for table %s; use \"\", and a `label`, for a table without a caption.",
+        paste(missing_caption, collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(caption)
+}
+
 # A deterministic base-31 rolling hash, reduced mod 2^24 and formatted as 6
 # hex digits. Not cryptographic; only needs to be stable and low-collision
 # for the caption text of one report's tables.
@@ -50,6 +65,8 @@ validate_label <- function(x) {
   s <- tolower(enc2utf8(x))
   s <- gsub("[^a-z0-9]+", "-", s)
   s <- gsub("^-+|-+$", "", s)
+  # `validate_label()` refuses a label with the prefix "tbl-".
+  s <- sub("^(tbl(-|$))+", "", s)
   if (nchar(s) > 40) {
     s <- substr(s, 1, 40)
     s <- gsub("-+$", "", s)

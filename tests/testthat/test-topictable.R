@@ -2,7 +2,7 @@
 # these tests are of what tabtibble gives it.
 
 backend_lines <- function(...) {
-  with_tabtibble_render_mode("quarto", with_tabtibble_backend("typst", capture.output(render_backend_table(...))))
+  with_tabtibble_render_mode("quarto", with_tabtibble_backend("typst", capture.output(render_backend_table(tabtibble_backend(), ...))))
 }
 topictable_lines <- function(...) {
   c("```{=typst}", format(topictable::topic_table(...)), "```")
@@ -109,7 +109,7 @@ test_that("what a table needs from its document is given to knitr", {
 test_that("render_backend_table falls back to markdown for the typst backend outside Quarto", {
   d <- data.frame(x = 1)
   with_tabtibble_render_mode("rmarkdown", with_tabtibble_backend("typst", {
-    out <- paste(capture.output(render_backend_table(d)), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), d)), collapse = "\n")
     expect_no_match(out, "{=typst}", fixed = TRUE)
     expect_match(out, "|", fixed = TRUE)
   }))
@@ -118,7 +118,7 @@ test_that("render_backend_table falls back to markdown for the typst backend out
 test_that("markdown/tinytable/gt/flextable backends ignore topic_cols gracefully (values repeat)", {
   d <- data.frame(subject = c("S1", "S1"), value = 1:2)
   with_tabtibble_backend("markdown", {
-    out <- paste(capture.output(render_backend_table(d, topic_cols = "subject")), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), d, topic_cols = "subject")), collapse = "\n")
     expect_identical(lengths(regmatches(out, gregexpr("S1", out))), 2L)
   })
 })
@@ -130,20 +130,20 @@ test_that("the other backends ignore the Typst-only attributes, and escape a raw
   attr(d, "tabtibble_topic_labels") <- TRUE
   attr(d, "tabtibble_typst_raw") <- "Name"
   with_tabtibble_render_mode("quarto", with_tabtibble_backend("markdown", {
-    out <- paste(capture.output(render_backend_table(d)), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), d)), collapse = "\n")
     expect_match(out, "\\$r\\^2\\$", fixed = TRUE)
     expect_no_match(out, "vline", fixed = TRUE)
   }))
   # The typst backend falls back to markdown outside Quarto, escaping the raw
   # column there too.
   with_tabtibble_render_mode("rmarkdown", with_tabtibble_backend("typst", {
-    out <- paste(capture.output(render_backend_table(d)), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), d)), collapse = "\n")
     expect_match(out, "\\$r\\^2\\$", fixed = TRUE)
   }))
   for (backend in c("tinytable", "gt", "flextable")) {
     skip_if_not_installed(backend)
     with_tabtibble_render_mode("quarto", with_tabtibble_backend(backend, {
-      expect_no_error(utils::capture.output(render_backend_table(d)))
+      expect_no_error(utils::capture.output(render_backend_table(tabtibble_backend(), d)))
     }))
   }
 })

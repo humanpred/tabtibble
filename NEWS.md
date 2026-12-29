@@ -1,3 +1,20 @@
+# tabtibble 0.0.2.9007
+
+* A missing (`NA`) caption is an error that says which table has it. It was
+  printed as "NA", or stopped with an error about something else. `""` is a
+  table without a caption; where several have none, give each a `label`.
+* The label of a caption that starts with the word "Tbl" does not start with
+  `tbl-`, so that `new_tab_tibble()` accepts its own result. References to such
+  a table by its derived label have to be changed.
+* The text of `tab_prefix` and `tab_suffix` has a blank line before and after it.
+  Without line ends of its own, it ran into the markup of the table next to it.
+* A `tabtibble.backend` option that is not the name of a backend is an error
+  for every data.frame that is printed. A number could leave out the tables
+  without notice.
+* The `"tinytable"` backend shows characters such as `_` and `*` as they are in
+  HTML, LaTeX and Word documents, without a backslash. Column names are escaped
+  there, too.
+
 # tabtibble 0.0.2.9006
 
 * The `"typst"` backend writes its tables with the new package topictable,

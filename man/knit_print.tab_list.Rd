@@ -43,9 +43,9 @@ provided it is a function taking arguments of \code{x} (one data.frame to
 print), \code{caption} (the caption for that data.frame), and \code{...}.}
 
 \item{tab_prefix, tab_suffix}{Any text to add before/after each figure (\code{NULL}
-to omit). \code{tab_suffix} can also be one string for each table, such as
-each table's footnotes; with \code{typst_page} it is inside the wrapper, on
-the pages of the tables.}
+to omit), with a blank line before and after the text. \code{tab_suffix} can
+also be one string for each table, such as each table's footnotes; with
+\code{typst_page} it is inside the wrapper, on the pages of the tables.}
 
 \item{typst_page}{How the tables choose the orientation of their pages,
 once for all of them: \code{"none"} (the default, \code{NULL} too), \code{"auto"},

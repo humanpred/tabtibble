@@ -2,11 +2,74 @@
 % Please edit documentation in R/backends.R
 \name{render_backend_table}
 \alias{render_backend_table}
+\alias{render_backend_table.default}
+\alias{render_backend_table.tabtibble_backend_markdown}
+\alias{render_backend_table.tabtibble_backend_tinytable}
+\alias{render_backend_table.tabtibble_backend_gt}
+\alias{render_backend_table.tabtibble_backend_flextable}
+\alias{render_backend_table.tabtibble_backend_typst}
 \title{Render a plain data.frame table body through the selected backend}
 \usage{
-render_backend_table(x, topic_cols = character(0), caption = NULL, ...)
+render_backend_table(
+  backend,
+  x,
+  topic_cols = character(0),
+  caption = NULL,
+  ...
+)
+
+\method{render_backend_table}{default}(
+  backend,
+  x,
+  topic_cols = character(0),
+  caption = NULL,
+  ...
+)
+
+\method{render_backend_table}{tabtibble_backend_markdown}(
+  backend,
+  x,
+  topic_cols = character(0),
+  caption = NULL,
+  ...
+)
+
+\method{render_backend_table}{tabtibble_backend_tinytable}(
+  backend,
+  x,
+  topic_cols = character(0),
+  caption = NULL,
+  ...
+)
+
+\method{render_backend_table}{tabtibble_backend_gt}(
+  backend,
+  x,
+  topic_cols = character(0),
+  caption = NULL,
+  ...
+)
+
+\method{render_backend_table}{tabtibble_backend_flextable}(
+  backend,
+  x,
+  topic_cols = character(0),
+  caption = NULL,
+  ...
+)
+
+\method{render_backend_table}{tabtibble_backend_typst}(
+  backend,
+  x,
+  topic_cols = character(0),
+  caption = NULL,
+  ...
+)
 }
 \arguments{
+\item{backend}{The backend, from \code{tabtibble_backend()}, which gives the one
+that the \code{tabtibble.backend} option names.}
+
 \item{x}{A data.frame.}
 
 \item{topic_cols}{Character vector of column names whose values group the
@@ -22,13 +85,33 @@ R Markdown, applied via the backend's own captioning (see above).}
 
 \item{...}{Passed to the backend's table constructor
 (\code{knitr::kable()} / \code{tinytable::tt()} / \code{gt::gt()} /
-\code{flextable::flextable()}); unused by \code{"typst"}.}
+\code{flextable::flextable()}); unused by \code{"typst"} under Quarto.}
 }
 \value{
 \code{NULL}, invisibly; called for the side effect of writing the
 rendered table with \code{cat()}.
 }
 \description{
-Render a plain data.frame table body through the selected backend
+An S3 generic with one method for each backend. A new backend is a new
+method, for the class \verb{tabtibble_backend_<name>}.
 }
+\section{Methods (by class)}{
+\itemize{
+\item \code{render_backend_table(default)}: The error for an option that is not the
+name of a backend.
+
+\item \code{render_backend_table(tabtibble_backend_markdown)}: A table by \code{knitr::kable()}.
+
+\item \code{render_backend_table(tabtibble_backend_tinytable)}: A table by \code{tinytable::tt()}.
+
+\item \code{render_backend_table(tabtibble_backend_gt)}: A table by \code{gt::gt()}.
+
+\item \code{render_backend_table(tabtibble_backend_flextable)}: A table by \code{flextable::flextable()}.
+
+\item \code{render_backend_table(tabtibble_backend_typst)}: A table by \code{\link[topictable:topic_table]{topictable::topic_table()}},
+under Quarto. Its caption comes from Quarto's crossref Div, so outside
+Quarto the table is that of the \code{"markdown"} backend, which writes the
+caption itself.
+
+}}
 \keyword{internal}
