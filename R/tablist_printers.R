@@ -37,7 +37,7 @@ print_tabtibble <- function(x, ...) {
 #' @export
 print_tabtibble.default <- function(x, caption = NULL, ..., topic_cols = character(0)) {
   if (is.data.frame(x)) {
-    render_backend_table(x, topic_cols = topic_cols, caption = caption, ...)
+    render_backend_table(tabtibble_backend(), x, topic_cols = topic_cols, caption = caption, ...)
   } else {
     if (!is.null(caption) && identical(detect_render_mode(), "rmarkdown")) {
       cat("**", topictable::typst_escape(as.character(caption)), "**\n\n", sep = "")

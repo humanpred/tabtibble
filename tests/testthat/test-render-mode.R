@@ -87,14 +87,14 @@ test_that("under R Markdown mode, knit_print omits the crossref div and captions
 
 test_that("under R Markdown mode, the markdown backend applies the caption via kable's own caption argument", {
   with_tabtibble_render_mode("rmarkdown", with_tabtibble_backend("markdown", {
-    out <- paste(capture.output(render_backend_table(data.frame(x = 1), caption = "My caption")), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), data.frame(x = 1), caption = "My caption")), collapse = "\n")
     expect_match(out, "My caption", fixed = TRUE)
   }))
 })
 
 test_that("under Quarto mode, render_backend_table ignores a supplied caption", {
   with_tabtibble_render_mode("quarto", with_tabtibble_backend("markdown", {
-    out <- paste(capture.output(render_backend_table(data.frame(x = 1), caption = "Should not appear")), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), data.frame(x = 1), caption = "Should not appear")), collapse = "\n")
     expect_no_match(out, "Should not appear", fixed = TRUE)
   }))
 })
@@ -102,7 +102,7 @@ test_that("under Quarto mode, render_backend_table ignores a supplied caption", 
 test_that("under R Markdown mode, the tinytable backend applies the caption", {
   skip_if_not_installed("tinytable")
   with_tabtibble_render_mode("rmarkdown", with_tabtibble_backend("tinytable", {
-    out <- paste(capture.output(render_backend_table(data.frame(x = 1), caption = "Tinytable caption")), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), data.frame(x = 1), caption = "Tinytable caption")), collapse = "\n")
     expect_match(out, "Tinytable caption", fixed = TRUE)
   }))
 })
@@ -110,7 +110,7 @@ test_that("under R Markdown mode, the tinytable backend applies the caption", {
 test_that("under R Markdown mode, the gt backend applies the caption via tab_caption()", {
   skip_if_not_installed("gt")
   with_tabtibble_render_mode("rmarkdown", with_tabtibble_backend("gt", {
-    out <- paste(capture.output(render_backend_table(data.frame(x = 1), caption = "Gt caption")), collapse = "\n")
+    out <- paste(capture.output(render_backend_table(tabtibble_backend(), data.frame(x = 1), caption = "Gt caption")), collapse = "\n")
     expect_match(out, "Gt caption", fixed = TRUE)
   }))
 })
@@ -144,7 +144,7 @@ test_that("render_backend_table calls flextable::set_caption() under R Markdown 
     .package = "flextable"
   )
   with_tabtibble_render_mode("rmarkdown", with_tabtibble_backend("flextable", {
-    capture.output(render_backend_table(data.frame(x = 1), caption = "Mocked caption"))
+    capture.output(render_backend_table(tabtibble_backend(), data.frame(x = 1), caption = "Mocked caption"))
   }))
   expect_identical(calls$caption, "Mocked caption")
 })

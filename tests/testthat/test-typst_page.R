@@ -85,7 +85,7 @@ test_that("only a document of Typst gets a page wrapper", {
   on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old))
   wrapped <- function(to) {
     knitr::opts_knit$set(rmarkdown.pandoc.to = to)
-    typst_page_wrapped(list(data.frame(a = 1)), "auto", "quarto", "typst", NULL, TRUE)
+    typst_page_wrapped(list(data.frame(a = 1)), "auto", "quarto", tabtibble_backend("typst"), NULL, TRUE)
   }
   targets <- c("typst", "html", "latex", "docx", "gfm", "commonmark", "odt", "pptx")
   expect_identical(vapply(targets, wrapped, logical(1), USE.NAMES = FALSE), targets == "typst")

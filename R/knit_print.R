@@ -201,7 +201,7 @@ knit_print.tab_list <- function(x, ..., caption, label = NULL, topic_cols = NULL
         cat_apart(tab_prefix)
       }
       if (identical(mode, "quarto")) {
-        if (is.null(print_fun) && identical(backend, "typst") && is.data.frame(x[[idx]])) {
+        if (is.null(print_fun) && inherits(backend, "tabtibble_backend_typst") && is.data.frame(x[[idx]])) {
           cat_typst(topictable::typst_figure_rules())
         }
         cat("::: {#tbl-", label[[idx]], "}\n\n", sep = "")

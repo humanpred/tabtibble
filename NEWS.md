@@ -8,8 +8,9 @@
   a table by its derived label have to be changed.
 * The text of `tab_prefix` and `tab_suffix` has a blank line before and after it.
   Without line ends of its own, it ran into the markup of the table next to it.
-* A `tabtibble.backend` option that is not the name of a backend is always an
-  error. A number could leave out the tables without notice.
+* A `tabtibble.backend` option that is not the name of a backend is an error
+  for every data.frame that is printed. A number could leave out the tables
+  without notice.
 * The `"tinytable"` backend shows characters such as `_` and `*` as they are in
   HTML, LaTeX and Word documents, without a backslash. Column names are escaped
   there, too.
